@@ -40,6 +40,12 @@ public static class ApiHost
         builder.Services.AddScoped<IOperacionPedidoRepository, OperacionPedidoRepository>();
         builder.Services.AddScoped<IEdicionPedidoRepository, EdicionPedidoRepository>();
         builder.Services.AddScoped<EdicionPedidos>();
+        builder.Services.AddScoped<IDashboardRepository, DashboardRepository>();
+        builder.Services.AddScoped<ConsultarDashboard>();
+        builder.Services.AddScoped<IAdministrarUsuariosRepository, AdministrarUsuariosRepository>();
+        builder.Services.AddScoped<AdministrarUsuarios>();
+        builder.Services.AddScoped<IConfiguracionRestauranteRepository, ConfiguracionRestauranteRepository>();
+        builder.Services.AddScoped<ConfigurarRestaurante>();
         builder.Services.AddScoped<IReporteRepository, ReporteRepository>();
         builder.Services.AddScoped<ConsultarReportes>();
         builder.Services.AddScoped<OperacionPedidos>();

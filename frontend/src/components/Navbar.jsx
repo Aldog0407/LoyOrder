@@ -12,7 +12,7 @@ export default function Navbar() {
   const navigate = useNavigate();
   const cliente = usuario?.rol === 'CLIENTE';
   const links = !usuario ? [['/login', 'Iniciar sesión'], ['/registro', 'Crear cuenta']]
-    : usuario.rol === 'ADMINISTRADOR' ? [['/admin', 'Dashboard'], ['/admin/configuracion', 'Configuración']]
+    : usuario.rol === 'ADMINISTRADOR' ? [['/admin', 'Dashboard'], ['/admin/usuarios', 'Usuarios'], ['/admin/configuracion', 'Configuración'], ['/admin/reportes', 'Reportes']]
     : cliente ? [['/menu', 'Explorar menú'], ['/seguimiento', 'Mi pedido'], ['/historial', 'Historial']]
     : [['/operacion', 'Operación']];
   const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);

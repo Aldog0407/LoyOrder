@@ -1,12 +1,42 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { money } from '../data/menu.js';
-import { useStore } from '../state/StoreContext.jsx';
+import { consultarDashboard } from '../services/administracion.js';
+import { money } from '../utils/formato.js';
+import './AdminDashboard.css';
 
+const fechaHoy = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City' }).format(new Date());
 export default function AdminDashboard() {
-  const { state } = useStore();
-  const [period, setPeriod] = useState('Hoy');
-  const completed = state.orders.filter(o => o.status === 3);
-  const sales = completed.reduce((sum, o) => sum + o.total, 0);
-  return <main className="container page admin-page"><div className="admin-top"><div><span className="eyebrow orange">PANEL DE CONTROL</span><h1>Dashboard</h1><p>Resumen de actividad de LoyOrder.</p></div><Link className="button outline" to="/admin/reportes">Reportes</Link><div className="periods">{['Hoy', 'Semana', 'Mes'].map(p => <button key={p} className={period === p ? 'active' : ''} onClick={() => setPeriod(p)}>{p}</button>)}</div></div><div className="kpi-grid"><div className="surface kpi"><span className="kpi-icon orange-bg">＄</span><span>Ventas · {period}</span><strong>{money(sales)}</strong><small>Total de pedidos demo completados</small></div><div className="surface kpi"><span className="kpi-icon green-bg">✓</span><span>Pedidos completados</span><strong>{completed.length}</strong><small>No hay un filtro temporal real todavía</small></div><div className="surface kpi"><span className="kpi-icon yellow-bg">★</span><span>Calificación promedio</span><strong>{state.orders.some(o => o.rating) ? (state.orders.filter(o => o.rating).reduce((s, o) => s + o.rating, 0) / state.orders.filter(o => o.rating).length).toFixed(1) : '—'}</strong><small>Calificaciones de esta demostración</small></div></div><section className="surface table-section"><div className="table-top"><div><h2>Últimos pedidos</h2><p>Actividad reciente</p></div><Link className="button outline" to="/admin/configuracion">⚙ Configurar restaurante</Link></div><div className="table-scroll"><table><thead><tr><th>Pedido</th><th>Fecha</th><th>Productos</th><th>Total</th><th>Estado</th></tr></thead><tbody>{state.orders.map(o => <tr key={o.id}><td><strong>{o.id}</strong></td><td>{o.date}</td><td>{o.items.reduce((sum, i) => sum + i.quantity, 0)} artículos</td><td>{money(o.total)}</td><td><span className={`badge ${o.status === 3 ? 'success' : 'warning'}`}>{o.status === 3 ? 'Entregado' : ['Recibido', 'Preparando', 'Enviado / Listo'][o.status]}</span></td></tr>)}</tbody></table></div></section><p className="demo-note">ℹ️ Selector de periodo preparado visualmente; aún no hay consultas de métricas por fecha.</p></main>;
+  const [fecha, setFecha] = useState(fechaHoy);
+  const [datos, setDatos] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const refrescar = useCallback(() => { setCargando(true); setRevision(n => n + 1); }, []);
+  useEffect(() => {
+    let vigente = true;
+    consultarDashboard(fecha).then(valor => { if (vigente) { setDatos(valor); setError(''); } })
+      .catch(fallo => { if (vigente) { setDatos(null); setError(fallo.message); } })
+      .finally(() => { if (vigente) setCargando(false); });
+    return () => { vigente = false; };
+  }, [fecha, revision]);
+  const cambioFecha = valor => { setFecha(valor); setCargando(true); };
+  return <main className="container page admin-page admin-metricas">
+    <header className="admin-top"><div><span className="eyebrow orange">PANEL ADMINISTRATIVO</span><h1>Dashboard</h1><p>Métricas reales de PostgreSQL. Fechas según la zona del restaurante.</p></div>
+      <div className="admin-metricas-acciones"><label className="settings-field">Fecha<input type="date" value={fecha} max={fechaHoy()} onChange={e => cambioFecha(e.target.value)}/></label>
+        <button className="button outline" onClick={refrescar} disabled={cargando}>Actualizar</button><Link className="button outline" to="/admin/reportes">Reportes</Link></div></header>
+    {cargando && <p role="status">Consultando indicadores…</p>}
+    {error && <div className="surface admin-metricas-error" role="alert"><p>{error}</p><button className="button outline" onClick={refrescar}>Reintentar</button></div>}
+    {!cargando && !error && datos && <>
+      <div className="kpi-grid">
+        <article className="surface kpi"><span className="kpi-icon orange-bg">＄</span><span>Ventas del día</span><strong>{money(datos.ventasDia)}</strong><small>Pedidos entregados ese día</small></article>
+        <article className="surface kpi"><span className="kpi-icon yellow-bg">◷</span><span>Pedidos pendientes</span><strong>{datos.pedidosPendientes}</strong><small>Pendientes actualmente, no por fecha</small></article>
+        <article className="surface kpi"><span className="kpi-icon green-bg">✓</span><span>Pedidos entregados</span><strong>{datos.pedidosEntregados}</strong><small>Pedidos entregados ese día</small></article>
+      </div>
+      <section className="surface table-section"><div className="table-top"><div><h2>Productos más vendidos</h2><p>Por unidades entregadas durante el día seleccionado</p></div></div>
+        {!datos.productosMasVendidos?.length ? <p className="admin-metricas-vacio">Sin ventas entregadas en esta fecha.</p> :
+          <div className="table-scroll"><table><thead><tr><th>Producto</th><th>Variante</th><th>Unidades</th><th>Importe</th></tr></thead>
+            <tbody>{datos.productosMasVendidos.map(p => <tr key={p.idVariante}><td>{p.producto}</td><td>{p.variante || 'Única'}</td><td>{p.unidades}</td><td>{money(p.importe)}</td></tr>)}</tbody></table></div>}</section>
+    </>}
+    <div className="admin-metricas-enlaces"><Link className="button outline" to="/admin/usuarios">Usuarios y permisos</Link><Link className="button outline" to="/admin/configuracion">Configuración del restaurante</Link><Link className="button outline" to="/admin/reportes">Reportes PDF / Excel</Link></div>
+  </main>;
 }

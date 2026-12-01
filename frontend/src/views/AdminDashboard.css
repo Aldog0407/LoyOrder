@@ -1,0 +1,6 @@
+.admin-metricas { display:grid; gap:18px; }
+.admin-metricas-acciones,.admin-metricas-enlaces {display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.admin-metricas-acciones input {padding:10px;border:1px solid #d6cec3;border-radius:8px;font:inherit}
+.admin-metricas-vacio,.admin-metricas-error {padding:20px}
+.admin-metricas-error {display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+@media(max-width:760px){.admin-metricas-acciones{width:100%}.admin-metricas-enlaces>*{flex:1;text-align:center}}

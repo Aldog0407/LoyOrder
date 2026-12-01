@@ -14,6 +14,7 @@ import TrackingView from './views/TrackingView.jsx';
 import StoredTrackingView from './views/StoredTrackingView.jsx';
 import HistoryView from './views/HistoryView.jsx';
 import AdminDashboard from './views/AdminDashboard.jsx';
+import AdminUsuarios from './views/AdminUsuarios.jsx';
 import ReportesView from './views/ReportesView.jsx';
 import { useStore } from './state/StoreContext.jsx';
 
@@ -50,6 +51,7 @@ export default function App() {
     <Route path="/seguimiento/:folio" element={<ProtectedRoute roles={['CLIENTE']}><StoredTrackingView key={pathname}/></ProtectedRoute>}/>
     <Route path="/historial" element={<ProtectedRoute roles={['CLIENTE']}><HistoryView/></ProtectedRoute>}/>
     <Route path="/admin" element={<ProtectedRoute roles={['ADMINISTRADOR']}><AdminDashboard/></ProtectedRoute>}/>
+    <Route path="/admin/usuarios" element={<ProtectedRoute roles={['ADMINISTRADOR']}><AdminUsuarios/></ProtectedRoute>}/>
     <Route path="/admin/reportes" element={<ProtectedRoute roles={['ADMINISTRADOR']}><ReportesView/></ProtectedRoute>}/>
     <Route path="/admin/configuracion" element={<ProtectedRoute roles={['ADMINISTRADOR']}><AdminConfig/></ProtectedRoute>}/>
     <Route path="*" element={<Navigate replace to={rutaInicial(usuario)}/>}/>

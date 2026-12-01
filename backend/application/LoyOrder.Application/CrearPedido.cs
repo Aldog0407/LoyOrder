@@ -14,9 +14,9 @@ public sealed record SolicitudPedido(Guid IdOperacion, string TipoEntrega, long 
     decimal TotalEsperado, IReadOnlyList<ArticuloSolicitado> Articulos, DireccionSolicitada? Direccion);
 public sealed record MetodoPagoPedido(long Id, string Nombre);
 public sealed record ConfiguracionPedido(long IdRestaurante, string Nombre, string? IdTiendaLoyverse,
-    TimeOnly Apertura, TimeOnly Cierre, decimal CostoEnvio, IReadOnlyList<MetodoPagoPedido> MetodosPago);
+    TimeOnly Apertura, TimeOnly Cierre, decimal CostoEnvio, IReadOnlyList<MetodoPagoPedido> MetodosPago, bool PermiteDomicilio = true, bool PermiteRecoleccion = true);
 public sealed record OpcionesPedido(long IdRestaurante, string Nombre, string Apertura, string Cierre,
-    decimal CostoEnvio, bool Abierto, IReadOnlyList<MetodoPagoPedido> MetodosPago);
+    decimal CostoEnvio, bool Abierto, IReadOnlyList<MetodoPagoPedido> MetodosPago, bool PermiteDomicilio = true, bool PermiteRecoleccion = true);
 public sealed record VariantePedido(long Id, string? IdLoyverse, string Nombre, decimal Precio, bool ControlaInventario);
 public sealed record PedidoCreado(long IdPedido, string Folio, DateTime FechaCreacion, string Estado,
     decimal Subtotal, decimal CostoEnvio, decimal Total);
@@ -39,7 +39,7 @@ public sealed class CrearPedido(ICrearPedidoRepository pedidos, IOrigenCatalogo 
     {
         var c = await pedidos.ConfiguracionAsync(idRestaurante, ct);
         return new(c.IdRestaurante, c.Nombre, c.Apertura.ToString("HH:mm"), c.Cierre.ToString("HH:mm"),
-            c.CostoEnvio, EstaAbierto(c, reloj.GetUtcNow(), zona), c.MetodosPago);
+            c.CostoEnvio, EstaAbierto(c, reloj.GetUtcNow(), zona), c.MetodosPago, c.PermiteDomicilio, c.PermiteRecoleccion);
     }
 
     public async Task<PedidoCreado> EjecutarAsync(long idUsuario, long? idRestaurante, SolicitudPedido solicitud, CancellationToken ct)
@@ -120,6 +120,8 @@ public sealed class CrearPedido(ICrearPedidoRepository pedidos, IOrigenCatalogo 
     public static void ValidarConfiguracion(ConfiguracionPedido c, SolicitudPedido s, DateTimeOffset ahora, TimeZoneInfo zona)
     {
         if (!EstaAbierto(c, ahora, zona)) throw new CheckoutCambioException("El restaurante está cerrado en este momento.");
+        if (s.TipoEntrega == "Domicilio" && !c.PermiteDomicilio || s.TipoEntrega == "Recolección" && !c.PermiteRecoleccion)
+            throw new CheckoutCambioException("La modalidad de entrega ya no está disponible.");
         if (!c.MetodosPago.Any(p => p.Id == s.IdMetodoPago)) throw new CheckoutCambioException("El método de pago ya no está disponible.");
     }
 

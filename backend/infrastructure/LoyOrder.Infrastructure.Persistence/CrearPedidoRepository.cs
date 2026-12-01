@@ -171,7 +171,7 @@ public sealed class CrearPedidoRepository(NpgsqlDataSource source) : ICrearPedid
         long? idRestaurante, bool bloquear, CancellationToken ct)
     {
         await using var cmd = new NpgsqlCommand("""
-            SELECT id_restaurante,nombre,id_tienda_loyverse,horario_apertura,horario_cierre,costo_envio
+            SELECT id_restaurante,nombre,id_tienda_loyverse,horario_apertura,horario_cierre,costo_envio,permite_domicilio,permite_recoleccion
               FROM public.restaurante WHERE ($1::bigint IS NULL OR id_restaurante=$1)
               ORDER BY id_restaurante LIMIT 1
             """ + (bloquear ? " FOR SHARE" : ""), conexion, tx);
@@ -182,7 +182,7 @@ public sealed class CrearPedidoRepository(NpgsqlDataSource source) : ICrearPedid
         {
             if (!await r.ReadAsync(ct)) throw new RestauranteNoConfiguradoException("No hay un restaurante registrado.");
             configuracion = new(r.GetInt64(0),r.GetString(1),r.IsDBNull(2) ? null : r.GetString(2),
-                r.GetFieldValue<TimeOnly>(3),r.GetFieldValue<TimeOnly>(4),r.GetDecimal(5),pagos);
+                r.GetFieldValue<TimeOnly>(3),r.GetFieldValue<TimeOnly>(4),r.GetDecimal(5),pagos,r.GetBoolean(6),r.GetBoolean(7));
         }
         await using var metodos = new NpgsqlCommand("""
             SELECT id_metodo_pago,nombre FROM public.metodo_pago
