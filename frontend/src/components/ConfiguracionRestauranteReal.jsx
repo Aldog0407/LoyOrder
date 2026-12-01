@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { prepararConfiguracionAdmin } from '../utils/configuracionAdmin.js';
 import { guardarCajaReal, guardarConfiguracionReal, obtenerConfiguracionReal, probarCajaReal } from '../services/administracion.js';
 
 const hora = valor => typeof valor === 'string' ? valor.slice(0,5) : '09:00';
@@ -22,9 +23,7 @@ export default function ConfiguracionRestauranteReal() {
   async function guardar(event) {
     event.preventDefault(); setGuardando(true); setError('');setAviso('');
     try {
-      await guardarConfiguracionReal({ apertura: datos.apertura, cierre: datos.cierre, costoEnvio: Number(datos.costoEnvio),
-        permiteDomicilio: datos.permiteDomicilio, permiteRecoleccion: datos.permiteRecoleccion,
-        metodosActivos: datos.metodosPago.filter(p => p.activo && p.vinculado).map(p => p.id) });
+      await guardarConfiguracionReal(prepararConfiguracionAdmin(datos));
       setAviso('Configuración real guardada en PostgreSQL.');
     } catch(e) { setError(e.message); } finally { setGuardando(false); }
   }

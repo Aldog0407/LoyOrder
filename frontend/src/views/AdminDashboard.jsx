@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { consultarDashboard } from '../services/administracion.js';
 import { money } from '../utils/formato.js';
+import { normalizarDashboard } from '../utils/dashboardModel.js';
 import './AdminDashboard.css';
 
 const fechaHoy = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City' }).format(new Date());
@@ -14,7 +15,7 @@ export default function AdminDashboard() {
   const refrescar = useCallback(() => { setCargando(true); setRevision(n => n + 1); }, []);
   useEffect(() => {
     let vigente = true;
-    consultarDashboard(fecha).then(valor => { if (vigente) { setDatos(valor); setError(''); } })
+    consultarDashboard(fecha).then(valor => { if (vigente) { setDatos(normalizarDashboard(valor)); setError(''); } })
       .catch(fallo => { if (vigente) { setDatos(null); setError(fallo.message); } })
       .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
