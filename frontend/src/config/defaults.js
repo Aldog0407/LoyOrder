@@ -6,7 +6,7 @@ export const defaultConfig = {
 };
 
 export const paymentCatalog = [
-  { id: 'cash', label: 'Efectivo', icon: '💵', loyverseType: 'CASH' },
-  { id: 'card', label: 'Tarjeta de crédito / débito', icon: '💳', loyverseType: 'CARD' },
-  { id: 'digital', label: 'Pagos digitales', icon: '📲', loyverseType: 'OTHER' },
+  { id: 'cash', label: 'Efectivo', icon: 'cash', loyverseType: 'CASH' },
+  { id: 'card', label: 'Tarjeta de crédito / débito', icon: 'card', loyverseType: 'CARD' },
+  { id: 'digital', label: 'Pagos digitales', icon: 'digital', loyverseType: 'OTHER' },
 ];

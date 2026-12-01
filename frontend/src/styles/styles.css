@@ -152,3 +152,60 @@
 
 /* 7.2.11 · aviso del ticket al despachar o reimprimir */
 .ticket-aviso{margin:12px 0;padding:10px 14px;border-radius:8px;background:#E9F7E7;color:#2f6f3c;font-weight:700}
+
+/* WCAG 2.2 A: Focus visibility, text alternatives and keyboard equivalents */
+:where(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline: 3px solid #7d3100;
+  outline-offset: 3px;
+}
+:where(.address-suggestion,.mapboxgl-ctrl button):focus-visible {
+  outline: 3px solid #7d3100;
+  outline-offset: -3px;
+}
+:where(input,select,textarea)[aria-invalid="true"] { border: 2px solid #ab0000; }
+:where(input,select,textarea)[aria-invalid="true"]:focus-visible { outline: 3px solid #7d3100; }
+.choice:has(input:checked) { border: 2px solid #c14c00; font-weight: 700; }
+.choice:has(input:checked)::after { content: "Seleccionado"; display: block; font-size: .72rem; font-weight: 700; }
+.choice:has(input:focus-visible) { outline: 3px solid #7d3100; outline-offset: 3px; }
+.sr-only { position: absolute!important; width: 1px!important; height: 1px!important; padding: 0!important; margin: -1px!important; overflow: hidden!important; clip: rect(0,0,0,0)!important; white-space: nowrap!important; border: 0!important; }
+.map-coordinates-form { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; padding: 12px 0; }
+.map-coordinates-form label { display: grid; gap: 5px; flex: 1 1 110px; min-width: 100px; font-weight: 700; font-size: .85rem; }
+.map-coordinates-form input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #79736c; border-radius: 8px; font: inherit; }
+.map-coordinates-form .button { flex: 0 0 auto; }
+@media(max-width:480px) { .map-coordinates-form .button { width: 100%; } }
+/* Real PNG assets from the repository: preserve native alpha and colors. */
+.ui-icon { display:inline-block; width:1.2em; height:1.2em; flex:none; vertical-align:-.18em; object-fit:contain; background:transparent; filter:none; mask:none; -webkit-mask:none; }
+.logo .logo-mark, .site-footer .logo-mark { background:transparent!important; width:35px; height:35px; padding:0; border-radius:0; filter:none!important; mask:none!important; -webkit-mask:none!important; }
+.hero-food .ui-icon { width:1em; height:1em; }
+.hero-orbit .ui-icon { width:1.3em; height:1.3em; }
+.cart-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:10px; }
+.cart-empty > span { display:grid; place-items:center; margin:0 auto; width:92px; height:92px; line-height:1; }
+.cart-empty > span .ui-icon { display:block; width:72px; height:72px; margin:auto; }
+.cart-empty h3 { margin:8px 0 0; }
+.cart-empty p { margin:0 0 8px; }
+.shortcut-hint { position:fixed; bottom:8px; left:12px; z-index:18; padding:5px 9px; border-radius:8px; border:1px solid #d6c9bb; background:#fffaf1; color:#47372b; font-size:11px; box-shadow:0 2px 8px #0002; max-width:calc(100vw - 110px); }
+.site-footer a { text-decoration:underline; color:#8c3b13; }
+[data-loy-product]:focus-visible, [data-loy-category]:focus-visible { outline:3px solid #1d538a; outline-offset:3px; }
+@media(max-width:760px) {.shortcut-hint { font-size:10px; max-width:calc(100vw - 100px); }}
+
+/* Ajustes finales de imágenes PNG y accesibilidad del carrito. */
+.cart-empty { width:100%; min-height:270px; margin-inline:auto; padding:40px 18px; box-sizing:border-box; }
+.cart-empty > span { flex:none; display:flex; justify-content:center; align-items:center; width:96px; height:96px; margin:0 auto; font-size:initial; }
+.cart-empty > span .ui-icon { display:block; width:72px; height:72px; object-fit:contain; margin:0; }
+.logo-mark, .logo .logo-mark, .site-footer .logo-mark { filter:none!important; mask-image:none!important; -webkit-mask-image:none!important; opacity:1; }
+.cart-drawer :is(button, input, select, textarea, a):focus-visible { outline:3px solid #1D538A; outline-offset:3px; }
+
+.cart-shortcut-note { margin:0; padding:8px 24px; color:#544337; background:#FFF9EC; border-bottom:1px solid #E6DED2; font-size:12px; line-height:1.5; }
+
+/* WCAG 2.2: icono + texto, nunca comunicar estados solo mediante color. */
+.toast--with-icon { display:flex; align-items:center; gap:10px; max-width:min(560px, calc(100vw - 30px)); }
+.toast--with-icon .ui-icon { width:23px; height:23px; flex-shrink:0; }
+.toast--with-icon .toast-title { font-weight:800; }
+.toast.warning { background:#fff8df; border-color:#ae8b00; color:#614900; }
+.toast.info { background:#f1f6ff; border-color:#2a649d; color:#204d78; }
+.status-badge { display:inline-flex; align-items:center; gap:6px; }
+.status-badge .ui-icon { width:15px; height:15px; }
+/* Logo y pictogramas PNG conservan sus colores originales. */
+.ui-icon, .logo-mark { filter:none!important; mask-image:none!important; -webkit-mask-image:none!important; }
+/* Navegación Alt+Flechas y Tab/Shift+Tab: foco visible en las tres áreas. */
+:where(main, .cart-drawer, [role="dialog"]) :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline:3px solid #1D538A; outline-offset:3px; }

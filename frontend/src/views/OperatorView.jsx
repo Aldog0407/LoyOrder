@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { obtenerPedidosOperador, cambiarEstadoPedido, reintentarVenta } from '../services/pedidos.js';
 import { money } from '../utils/formato.js';
@@ -71,12 +72,12 @@ export default function OperatorView() {
     {cargando && <p role="status">Consultando pedidos…</p>}
     {!cargando && !error && pedidos.length === 0 && <p>No hay pedidos registrados en tu restaurante.</p>}
     <div className="history-list">{pedidos.map(p => <article className="surface history-card" key={p.folio}>
-      <div className="history-main"><h2>{p.folio}</h2><span className={`badge ${p.estado === 'Entregado' ? 'success' : p.estado === 'Cancelado' ? 'error' : 'warning'}`}>{p.estado}</span>
+      <div className="history-main"><h2>{p.folio}</h2><span className={`badge status-badge ${p.estado === 'Entregado' ? 'success' : p.estado === 'Cancelado' ? 'error' : 'warning'}`}><UiIcon name={p.estado === 'Entregado' ? 'success' : 'pending'}/>{p.estado}</span>
         <p>{p.cliente} · {p.tipoEntrega} · {new Date(p.fechaCreacion).toLocaleString('es-MX')}</p>
         <ul>{p.articulos.map((a, i) => <li key={i}>{a.cantidad} × {a.nombreProducto}{a.variante ? ` · ${a.variante}` : ''}</li>)}</ul>
         <strong>{money(p.total)}</strong>
         {p.estado === 'Entregado' && <div role="status"><p>Venta en Loyverse: {p.estadoVenta ?? 'Pendiente'}{p.numeroRecibo ? ` · Recibo ${p.numeroRecibo}` : ''}</p>
-          {p.errorVenta && <p className="checkout-error">{p.errorVenta}</p>}
+          {p.errorVenta && <p className="checkout-error" role="alert">Error de sincronización de Loyverse: {p.errorVenta}</p>}
           {['Fallido', 'Por verificar'].includes(p.estadoVenta) && <button className="button outline" disabled={!!actualizando} onClick={() => void cambiar(p.folio, 'REINTENTAR_VENTA')}>{p.estadoVenta === 'Por verificar' ? 'Consultar recibo otra vez' : 'Reintentar registro de venta'}</button>}</div>}
       </div>
       <div className="history-actions">

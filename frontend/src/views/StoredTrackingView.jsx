@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { peticionAutenticada } from '../auth.js';
@@ -67,7 +68,7 @@ export default function StoredTrackingView() {
       </li>)}</ol> : <p>Sin cambios adicionales registrados.</p>}
       <p className="muted">Se consulta cada 15 segundos mientras esta pestaña está visible.</p>
       {pedido.calificacion != null ? <section className="pedido-rating-result" role="status" aria-label="Calificación registrada">
-        <div className="pedido-rating-score"><span aria-hidden="true">★</span><strong>Tu calificación es {pedido.calificacion} de 5.</strong></div>
+        <div className="pedido-rating-score"><span aria-hidden="true"><UiIcon name="star"/></span><strong>Tu calificación es {pedido.calificacion} de 5.</strong></div>
         {pedido.comentario && <p>{pedido.comentario}</p>}
       </section> : pedido.estado === 'Entregado' && <form className="pedido-rating" onSubmit={calificar}>
         <fieldset className="pedido-rating-fields" disabled={enviando}><legend>Califica tu pedido</legend>

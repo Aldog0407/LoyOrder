@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon.jsx';
 import { useEffect, useState } from 'react';
 import './EstacionesConfig.css';
 import Modal from './Modal.jsx';
@@ -125,12 +126,12 @@ export default function EstacionesConfig() {
 
   return <section className="surface settings-card estaciones-config">
     <div className="estaciones-toolbar">
-      <div className="settings-card-head"><span className="settings-symbol">🖨</span><div><h2>Estaciones de preparación</h2><p>Distribuye las categorías y variantes entre las impresoras de cocina.</p></div></div>
+      <div className="settings-card-head"><span className="settings-symbol" aria-hidden="true"><UiIcon name="printer"/></span><div><h2>Estaciones de preparación</h2><p>Distribuye las categorías y variantes entre las impresoras de cocina.</p></div></div>
       <button className="button outline estaciones-accion-breve" type="button" disabled={ocupado} onClick={() => void ejecutar(null)}>{ocupado ? 'Procesando…' : 'Actualizar lista'}</button>
     </div>
     <div role="status">{aviso && <p className="estaciones-aviso">{aviso}</p>}</div>{error && !modal && <p role="alert" className="estaciones-error">{error}</p>}
     {!datos ? <p>{error ? 'No se cargó la configuración.' : 'Cargando configuración…'}</p> : <>
-      <p className="settings-hint">El estado activo es una configuración, no una prueba de conectividad. Aquí no se envían comandas.</p>
+      <p className="settings-hint">Activar una estación permite asignarle nuevos pedidos. Comprueba que su impresora esté disponible antes de utilizarla.</p>
       <div className="estaciones-listas">
         <section className="estaciones-panel">
           <div className="estaciones-toolbar"><h3>Impresoras de cocina</h3><button className="button primary" type="button" disabled={ocupado} onClick={() => { setImpresora(nuevaImpresora()); setError(''); setModal('impresora'); }}>+ Nueva impresora</button></div>

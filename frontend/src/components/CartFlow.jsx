@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon.jsx';
 import { isValidPin } from '../utils/address.js';
 import { obtenerCatalogo } from '../services/catalogo.js';
 import { verificarCheckoutConCatalogo } from '../utils/catalogoStock.js';
@@ -105,10 +106,10 @@ export default function CartFlow({ onClose = () => {} }) {
               <strong>{item.name}</strong>{item.variant && <small>{item.variant}</small>}
               <span>{money(item.price * item.quantity)}</span>
               <div className="line-actions">
-                <button aria-label="Reducir cantidad" onClick={() => dispatch({ type: 'CHANGE_QUANTITY', index, delta: -1 })}>−</button>
-                <b>{item.quantity}</b>
-                <button aria-label="Aumentar cantidad" onClick={() => dispatch({ type: 'CHANGE_QUANTITY', index, delta: 1 })}>+</button>
-                <button className="remove" onClick={() => dispatch({ type: 'REMOVE_ITEM', index })}>Eliminar</button>
+                <button aria-label={`Reducir cantidad de ${item.name}`} onClick={() => dispatch({ type: 'CHANGE_QUANTITY', index, delta: -1 })}>−</button>
+                <b aria-live="polite">{item.quantity}</b>
+                <button aria-label={`Aumentar cantidad de ${item.name}`} onClick={() => dispatch({ type: 'CHANGE_QUANTITY', index, delta: 1 })}>+</button>
+                <button className="remove" aria-label={`Eliminar ${item.name} del carrito`} onClick={() => dispatch({ type: 'REMOVE_ITEM', index })}>Eliminar</button>
               </div>
             </div>
           </div>)}
@@ -117,7 +118,7 @@ export default function CartFlow({ onClose = () => {} }) {
           <legend>Modalidad de entrega</legend>
           <div className="choice-grid">{deliveryOptions.map(option => <label className={`choice ${state.delivery === option.id ? 'chosen' : ''}`} key={option.id}>
             <input type="radio" name={`${groupId}-delivery`} checked={state.delivery === option.id} onChange={() => dispatch({ type: 'SET_DELIVERY', value: option.id })}/>
-            {option.icon} {option.label}
+            <UiIcon name={option.icon}/> {option.label}
           </label>)}</div>
         </fieldset>
         {state.delivery === 'domicilio' && <div className="address-box">
@@ -128,7 +129,7 @@ export default function CartFlow({ onClose = () => {} }) {
           <legend>Método de pago</legend>
           <div className="choice-grid">{paymentOptions.map(method => <label className={`choice ${state.payment === method.id ? 'chosen' : ''}`} key={method.id}>
             <input type="radio" name={`${groupId}-payment`} checked={state.payment === method.id} onChange={() => dispatch({ type: 'SET_PAYMENT', value: method.id })}/>
-            {method.icon} {method.label}
+            <UiIcon name={method.icon}/> {method.label}
           </label>)}</div>
         </fieldset>
         <p className="fine-print">Selecciona cómo pagarás al restaurante. Los precios, envío y existencias se comprueban al confirmar. No se cobra en línea ni se reservan unidades.</p>
@@ -147,7 +148,7 @@ export default function CartFlow({ onClose = () => {} }) {
             setIncidencias([]);
           }}>Actualizar carrito con artículos disponibles</button>}
         </div>}
-      </> : <div className="cart-empty"><span>🛒</span><h3>Tu carrito está vacío</h3><p>Selecciona un platillo para empezar.</p><button className="button outline" onClick={() => { onClose(); navigate('/menu'); }}>Explorar menú</button></div>}
+      </> : <div className="cart-empty"><span aria-hidden="true"><UiIcon name="cart"/></span><h3>Tu carrito está vacío</h3><p>Selecciona un platillo para empezar.</p><button className="button outline" onClick={() => { onClose(); navigate('/menu'); }}>Explorar menú</button></div>}
     </div>
     {state.cart.length > 0 && <div className="drawer-footer cart-flow-footer">
       <div><span>Subtotal</span><b>{money(subtotal)}</b></div>
@@ -157,7 +158,7 @@ export default function CartFlow({ onClose = () => {} }) {
     </div>}
     {mapOpen && createPortal(<LocationPicker onClose={() => setMapOpen(false)}/>, document.body)}
     {confirm && createPortal(<Modal className="confirm-modal" label="Confirmación de pedido" onClose={() => { if (!verificando) setConfirm(false); }}>
-      <div className="confirm-icon">✓</div><h2>Confirma tu pedido</h2>
+      <div className="confirm-icon" aria-hidden="true"><UiIcon name="success"/></div><h2>Confirma tu pedido</h2>
       <p>El pedido se guardará en el restaurante y recibirás su folio de seguimiento.</p>
       <div className="confirm-total"><span>Total</span><strong>{money(state.pedidoPendiente?.solicitud.totalEsperado ?? total)}</strong></div>
       <p className="confirm-description">{state.pedidoPendiente ? `${state.pedidoPendiente.solicitud.tipoEntrega} · ${state.pedidoPendiente.paymentLabel}` : `${deliveryOptions.find(option => option.id === state.delivery)?.label} · ${chosenPayment?.label}`}</p>

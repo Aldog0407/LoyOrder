@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { obtenerCatalogo } from '../services/catalogo.js';
 import { horaActualizacion } from '../utils/formato.js';
@@ -37,18 +38,18 @@ export default function MenuView() {
   let contenido;
   if (estado.cargando && !estado.menu) contenido = <p className="menu-status" role="status">Cargando el menú…</p>;
   else if (estado.error && !estado.menu) contenido = <div className="menu-status error" role="alert"><p>{estado.error}</p><button className="button outline" onClick={() => cargar()}>Reintentar</button></div>;
-  else if (!categorias.length) contenido = <div className="menu-status" role="status"><p>El menú aún no está disponible. El restaurante todavía no sincroniza su catálogo.</p><button className="button outline" onClick={() => cargar()}>Volver a consultar</button></div>;
+  else if (!categorias.length) contenido = <div className="menu-status" role="status"><p>Por ahora no hay platillos disponibles. Vuelve a consultar en unos momentos.</p><button className="button outline" onClick={() => cargar()}>Volver a consultar</button></div>;
   else contenido = <>
     <div className="categories" role="group" aria-label="Categorías">
-      {[{ id: TODOS, nombre: 'Todos' }, ...categorias].map(c => <button className={`category ${elegida === c.id ? 'active' : ''}`} key={c.id} aria-pressed={elegida === c.id} onClick={() => setCategoria(c.id)}>{c.nombre}</button>)}
+      {[{ id: TODOS, nombre: 'Todos' }, ...categorias].map(c => <button data-loy-category className={`category ${elegida === c.id ? 'active' : ''}`} key={c.id} aria-pressed={elegida === c.id} onClick={() => setCategoria(c.id)}>{c.nombre}</button>)}
     </div>
     {estado.error && <p className="menu-status error" role="alert">{estado.error}</p>}
     <div className="dish-grid">{platillos.map(dish => <MenuCard key={dish.id} dish={dish} onSelect={setSelected}/>)}</div>
   </>;
 
-  return <main><section className="hero container"><div className="hero-copy"><span className="eyebrow">✦ SABOR QUE TE HACE VOLVER</span><h1>Tu antojo favorito,<br/><em>a un clic de distancia.</em></h1><p>De nuestra cocina a tu mesa. Explora platillos hechos con amor.</p><a className="button light" href="#platillos">Explorar el menú ↓</a></div><div className="hero-visual"><div className="hero-orbit">✦</div><span className="hero-food" aria-hidden="true">🍔</span><span className="hero-floating">🔥 Preparado al momento</span></div></section>
+  return <main><section className="hero container"><div className="hero-copy"><span className="eyebrow">SABOR QUE TE HACE VOLVER</span><h1>Tu antojo favorito,<br/><em>a un clic de distancia.</em></h1><p>De nuestra cocina a tu mesa. Explora platillos hechos con amor.</p><a className="button light" href="#platillos">Explorar el menú ↓</a></div><div className="hero-visual"><div className="hero-orbit" aria-hidden="true"><UiIcon name="food"/></div><span className="hero-food" aria-hidden="true"><UiIcon name="food"/></span><span className="hero-floating">Preparado al momento</span></div></section>
     <section className="container menu-section" id="platillos" aria-busy={estado.cargando}><div className="section-top"><div><span className="eyebrow orange">NUESTRO MENÚ</span><h2>¿Qué se te antoja hoy?</h2><p>Encuentra algo delicioso para cada momento.</p></div>
-      {estado.menu && <span className="availability">● {actualizado ? `Menú actualizado ${actualizado}` : 'Menú sin sincronizar'}</span>}</div>
+      {estado.menu && <span className="availability">● {actualizado ? `Menú actualizado ${actualizado}` : 'Menú pendiente de actualización'}</span>}</div>
       {contenido}
     </section>
     {selected && <DishDetail dish={selected} onClose={() => setSelected(null)}/>}

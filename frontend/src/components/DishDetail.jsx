@@ -30,7 +30,7 @@ export default function DishDetail({ dish, onClose }) {
           <input type="radio" name="variant" disabled={v.agotado} checked={idVariante === v.id} onChange={() => setIdVariante(v.id)}/>
           <span className="variant-name">{v.nombre ?? dish.nombre}</span><span className="variant-price">{v.agotado ? 'Agotado' : money(v.precio)}</span>
         </label>)}</fieldset>}
-      <div className="detail-bottom"><div className="quantity"><button aria-label="Reducir cantidad" onClick={() => setQuantity(Math.max(1, quantity - 1))}>−</button><b aria-live="polite">{quantity}</b><button aria-label="Aumentar cantidad" onClick={() => setQuantity(Math.min(CANTIDAD_MAXIMA, quantity + 1))}>+</button></div>
+      <div className="detail-bottom"><div className="quantity"><button aria-label={`Reducir cantidad de ${dish.nombre}`} onClick={() => setQuantity(Math.max(1, quantity - 1))}>−</button><b aria-live="polite">{quantity}</b><button aria-label={`Aumentar cantidad de ${dish.nombre}`} onClick={() => setQuantity(Math.min(CANTIDAD_MAXIMA, quantity + 1))}>+</button></div>
         <button className="button primary flex-button" disabled={!disponibles.length} onClick={add}>Agregar · {money(precio * quantity)}</button></div>
     </div>
   </Modal>;

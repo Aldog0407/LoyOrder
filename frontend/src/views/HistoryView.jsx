@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { obtenerHistorialPedidos } from '../services/pedidos.js';
 import { adaptarHistorialPedido } from '../utils/pedido-servidor.js';
@@ -92,20 +93,20 @@ export default function HistoryView() {
     {error && <p role="alert" className="checkout-error">{error}</p>}
     <div className="history-list">
       {pedidos.map(order => <article className="surface history-card" key={order.id}>
-        <div className="history-icon">🛍️</div>
+        <div className="history-icon" aria-hidden="true"><UiIcon name="cart"/></div>
         <div className="history-main">
           <div className="history-title">
             <h3>Pedido {order.folio ?? order.id}</h3>
-            <span className={`badge ${order.status === 3 ? 'success' : 'warning'}`}>
-              {order.estado ?? (order.status === 3 ? 'Entregado' : 'En proceso')}
+            <span className={`badge status-badge ${order.status === 3 ? 'success' : 'warning'}`}>
+              <UiIcon name={order.status === 3 ? 'success' : 'pending'}/>{order.estado ?? (order.status === 3 ? 'Entregado' : 'En proceso')}
             </span>
           </div>
           <p>{order.date} · {order.items.map(item => `${item.quantity}× ${item.name ?? 'Producto anterior'}`).join(', ')}</p>
           <strong>{money(order.total)}</strong>
         </div>
         <div className="history-actions">
-          <button className="button outline" disabled={loading} onClick={() => void empezarRepeticion(order)}>↻ Reordenar</button>
-          {order.status === 3 && !order.rated && <button className="button subtle" onClick={() => order.persistido ? navigate(`/seguimiento/${encodeURIComponent(order.folio)}`) : setRate(order.id)}>★ Calificar</button>}
+          <button className="button outline" disabled={loading} onClick={() => void empezarRepeticion(order)}><UiIcon name="repeat"/> Reordenar</button>
+          {order.status === 3 && !order.rated && <button className="button subtle" onClick={() => order.persistido ? navigate(`/seguimiento/${encodeURIComponent(order.folio)}`) : setRate(order.id)}><UiIcon name="star"/> Calificar</button>}
           <button className="text-button" onClick={() => { if (order.persistido) navigate(`/seguimiento/${encodeURIComponent(order.folio)}`); else { dispatch({ type: 'VIEW_ORDER', id: order.id }); navigate('/seguimiento'); } }}>Ver detalle →</button>
         </div>
       </article>)}
@@ -115,7 +116,7 @@ export default function HistoryView() {
     {mas && !falloHistorial && <button className="button outline" disabled={consultando} onClick={() => setPagina(p => p + 1)}>Cargar más pedidos</button>}
     {loading && <p role="status">Consultando el catálogo actualizado…</p>}
     {reorder && <Modal label="Reordenar" className="confirm-modal" onClose={() => { if (!loading) { setReorder(null); setError(''); } }}>
-      <div className="rate-face">🔄</div>
+      <div className="rate-face" aria-hidden="true"><UiIcon name="repeat"/></div>
       <h2>Repetir pedido</h2>
       <p>Los precios y la disponibilidad corresponden al catálogo consultado. No se procesará ningún pago.</p>
       {error && <p role="alert" className="checkout-error">{error}</p>}

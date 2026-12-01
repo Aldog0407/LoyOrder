@@ -6,7 +6,7 @@ let blockedUntil = 0;
 
 export class GeocodingRateLimitError extends Error {
   constructor(waitMs) {
-    super(`Mapbox limitó temporalmente las consultas (HTTP 429). Espera ${Math.ceil(waitMs / 1000)} segundos o introduce la dirección manualmente.`);
+    super(`Hay muchas búsquedas en este momento. Espera ${Math.ceil(waitMs / 1000)} segundos o escribe tu dirección manualmente.`);
     this.name = 'GeocodingRateLimitError';
     this.status = 429;
     this.waitMs = waitMs;
@@ -18,7 +18,7 @@ export function geocodingWaitMs() {
 }
 
 function getToken(token = PUBLIC_TOKEN) {
-  if (!token?.startsWith('pk.')) throw new Error('Configura VITE_MAPBOX_ACCESS_TOKEN con un token público de Mapbox.');
+  if (!token?.startsWith('pk.')) throw new Error('La búsqueda de direcciones no está disponible por el momento.');
   return token;
 }
 
@@ -56,9 +56,9 @@ async function requestMapbox(path, params, { signal, token, fetchImpl = fetch } 
     throw new GeocodingRateLimitError(delay);
   }
   if (response.status === 401 || response.status === 403) {
-    throw new Error('Mapbox rechazó la consulta (HTTP ' + response.status + '). Comprueba el token y los permisos de geocodificación permanente.');
+    throw new Error('No pudimos consultar las direcciones por el momento. Intenta más tarde.');
   }
-  if (!response.ok) throw new Error(`No fue posible consultar direcciones (HTTP ${response.status}).`);
+  if (!response.ok) throw new Error('No pudimos buscar direcciones. Revisa tu conexión e inténtalo de nuevo.');
   return response.json();
 }
 

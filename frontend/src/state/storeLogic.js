@@ -28,7 +28,7 @@ export function reducer(state, action) {
     case 'CLEAR_SESSION_DATA': return { ...state, checkoutOptions: null, checkoutAddress: null, pedidoPendiente: null, confirmandoPedido: false, configDraft: null, cart: [], orders: [], activeOrderId: null, address: '', pin: null, delivery: 'local', drawerOpen: false, toast: null };
     case 'OPEN_CART': return { ...state, drawerOpen: true };
     case 'CLOSE_CART': return { ...state, drawerOpen: false };
-    case 'NOTIFY': return { ...state, toast: { id: Date.now(), message: action.message, error: !!action.error } };
+    case 'NOTIFY': return { ...state, toast: { id: Date.now(), message: action.message, error: !!action.error, variant: action.variant ?? (action.error ? 'error' : 'success') } };
     case 'CLEAR_TOAST': return { ...state, toast: null };
     case 'SET_CONFIG_DRAFT': return { ...state, configDraft: action.config };
     case 'SET_CONFIG': return { ...state, config: action.config, configDraft: null, payment: action.config.paymentMethods[state.payment] ? state.payment : Object.keys(action.config.paymentMethods).find(key => action.config.paymentMethods[key]) };

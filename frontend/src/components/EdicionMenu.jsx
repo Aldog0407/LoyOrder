@@ -60,7 +60,7 @@ export default function EdicionMenu() {
   return <section className="surface settings-card edicion-menu" aria-labelledby="edicion-menu-titulo">
     <h2 id="edicion-menu-titulo">Editar menú</h2>
     {cargando && <p role="status">Cargando productos…</p>}
-    {!cargando && !error && productos.length === 0 && <p>Sin productos disponibles. Sincroniza el catálogo en Loyverse.</p>}
+    {!cargando && !error && productos.length === 0 && <p>Aún no hay productos en el menú. Comprueba que tu catálogo esté actualizado.</p>}
     {productos.length > 0 && <label className="settings-field">Producto
       <select value={seleccion} onChange={evento => seleccionar(evento.target.value)} disabled={guardando}>
         <option value="">Seleccionar producto</option>
@@ -68,7 +68,7 @@ export default function EdicionMenu() {
       </select>
     </label>}
     {producto && datos && <form onSubmit={guardar}>
-      <p className="settings-hint">Deja un campo en blanco para usar el dato de Loyverse.</p>
+      <p className="settings-hint">Si dejas un campo vacío, se mostrará la información original del producto.</p>
       <label className="settings-field">Nombre en el menú
         <input maxLength={150} value={datos.nombre ?? ''} placeholder={producto.nombreOrigen}
           onChange={evento => setDatos({ ...datos, nombre: evento.target.value })} disabled={guardando}/>

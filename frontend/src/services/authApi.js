@@ -20,7 +20,7 @@ export async function peticion(ruta, datos, metodo = 'POST', token, tipoRespuest
       signal: AbortSignal.timeout(10000)
     });
   } catch {
-    throw new Error('No se pudo conectar con la API. Comprueba que esté encendida.');
+    throw new Error('No hay conexión con el servicio. Revisa tu internet e inténtalo de nuevo.');
   }
   if (respuesta.ok && tipoRespuesta === 'blob') return respuesta.blob();
   const cuerpo = await respuesta.json().catch(() => ({}));

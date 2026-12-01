@@ -55,7 +55,7 @@ test('sesión vencida avisa a React y elimina la identidad', async t => {
 test('fallo de red se muestra como error de conexión', async t => {
   const auth = await import('../src/auth.js?caso=red');
   t.mock.method(globalThis,'fetch',async ()=>{throw new TypeError('red');});
-  await assert.rejects(auth.registrar({}),/No se pudo conectar con la API/);
+  await assert.rejects(auth.registrar({}),/No hay conexión con el servicio/);
 });
 test('logout 401 limpia un token ya inválido', async t => {
   const auth = await import('../src/auth.js?caso=logout401');

@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { consultarDashboard } from '../services/administracion.js';
@@ -22,16 +23,16 @@ export default function AdminDashboard() {
   }, [fecha, revision]);
   const cambioFecha = valor => { setFecha(valor); setCargando(true); };
   return <main className="container page admin-page admin-metricas">
-    <header className="admin-top"><div><span className="eyebrow orange">PANEL ADMINISTRATIVO</span><h1>Dashboard</h1><p>Métricas reales de PostgreSQL. Fechas según la zona del restaurante.</p></div>
+    <header className="admin-top"><div><span className="eyebrow orange">PANEL ADMINISTRATIVO</span><h1>Dashboard</h1><p>Consulta las ventas y los pedidos de tu restaurante en la fecha seleccionada.</p></div>
       <div className="admin-metricas-acciones"><label className="settings-field">Fecha<input type="date" value={fecha} max={fechaHoy()} onChange={e => cambioFecha(e.target.value)}/></label>
         <button className="button outline" onClick={refrescar} disabled={cargando}>Actualizar</button><Link className="button outline" to="/admin/reportes">Reportes</Link></div></header>
     {cargando && <p role="status">Consultando indicadores…</p>}
     {error && <div className="surface admin-metricas-error" role="alert"><p>{error}</p><button className="button outline" onClick={refrescar}>Reintentar</button></div>}
     {!cargando && !error && datos && <>
       <div className="kpi-grid">
-        <article className="surface kpi"><span className="kpi-icon orange-bg">＄</span><span>Ventas del día</span><strong>{money(datos.ventasDia)}</strong><small>Pedidos entregados ese día</small></article>
-        <article className="surface kpi"><span className="kpi-icon yellow-bg">◷</span><span>Pedidos pendientes</span><strong>{datos.pedidosPendientes}</strong><small>Pendientes actualmente, no por fecha</small></article>
-        <article className="surface kpi"><span className="kpi-icon green-bg">✓</span><span>Pedidos entregados</span><strong>{datos.pedidosEntregados}</strong><small>Pedidos entregados ese día</small></article>
+        <article className="surface kpi"><span className="kpi-icon orange-bg" aria-hidden="true"><UiIcon name="sales"/></span><span>Ventas del día</span><strong>{money(datos.ventasDia)}</strong><small>Pedidos entregados ese día</small></article>
+        <article className="surface kpi"><span className="kpi-icon yellow-bg" aria-hidden="true"><UiIcon name="pending"/></span><span>Pedidos pendientes</span><strong>{datos.pedidosPendientes}</strong><small>Pendientes actualmente, no por fecha</small></article>
+        <article className="surface kpi"><span className="kpi-icon green-bg" aria-hidden="true"><UiIcon name="success"/></span><span>Pedidos entregados</span><strong>{datos.pedidosEntregados}</strong><small>Pedidos entregados ese día</small></article>
       </div>
       <section className="surface table-section"><div className="table-top"><div><h2>Productos más vendidos</h2><p>Por unidades entregadas durante el día seleccionado</p></div></div>
         {!datos.productosMasVendidos?.length ? <p className="admin-metricas-vacio">Sin ventas entregadas en esta fecha.</p> :

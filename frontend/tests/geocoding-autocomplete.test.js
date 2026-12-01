@@ -63,7 +63,7 @@ test('reverse detail carries street and number only from Mapbox fields', async (
 test('401 is not misreported as rate limit', async () => {
   await assert.rejects(buscarDirecciones('Reforma 25', {
     token: 'pk.fake', fetchImpl: async () => ({ status: 401, ok: false })
-  }), /token y los permisos/);
+  }), /No pudimos consultar las direcciones/);
 });
 
 test('rate limiting surfaces a readable error', async () => {

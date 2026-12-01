@@ -4,8 +4,8 @@ import { esItemValido } from './carrito.js';
 import { shippingFee } from './restaurant.js';
 
 export const deliveryOptions = [
-  { id: 'local', label: 'Recoger en local', icon: '🏠' },
-  { id: 'domicilio', label: 'A domicilio', icon: '🛵' },
+  { id: 'local', label: 'Recoger en local', icon: 'store' },
+  { id: 'domicilio', label: 'A domicilio', icon: 'delivery' },
 ];
 
 // Una sola fuente de verdad para el resumen y el pedido persistido.
@@ -16,8 +16,17 @@ export function checkoutTotals(state) {
   return { subtotal, shipping, total: Math.round((subtotal + shipping) * 100) / 100 };
 }
 
+/** Iconography is derived from the server's human-readable method name, not its ID. */
+export function iconoMetodoPago(nombre = '') {
+  const text = String(nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/efectivo|cash|contado/.test(text)) return 'cash';
+  if (/tarjeta|credito|debito|card|visa|mastercard/.test(text)) return 'card';
+  if (/digital|transferencia|qr|wallet|mercado pago|spei/.test(text)) return 'digital';
+  return 'digital'; // Neutral generic payment icon for unknown server labels
+}
+
 export function enabledPayments(state) {
-  if (state.checkoutOptions) return state.checkoutOptions.metodosPago.map(pago => ({ id: String(pago.id), label: pago.nombre, icon: '💳' }));
+  if (state.checkoutOptions) return state.checkoutOptions.metodosPago.map(pago => ({ id: String(pago.id), label: pago.nombre, icon: iconoMetodoPago(pago.nombre) }));
   return paymentCatalog.filter(method => state.config.paymentMethods[method.id] === true);
 }
 
@@ -85,6 +94,6 @@ export function placeOrderState(state, action) {
     activeOrderId: order.id,
     cart: [],
     drawerOpen: false,
-    toast: { id: order.id, message: `Pedido de prueba ${order.folio} creado.`, error: false },
+    toast: { id: order.id, message: `Pedido ${order.folio} registrado.`, error: false },
   };
 }

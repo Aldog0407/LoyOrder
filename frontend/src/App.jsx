@@ -1,3 +1,5 @@
+import UiIcon from './components/UiIcon.jsx';
+import { tipoToast } from './utils/notification.js';
 import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './state/AuthContext.js';
@@ -17,6 +19,7 @@ import AdminDashboard from './views/AdminDashboard.jsx';
 import AdminUsuarios from './views/AdminUsuarios.jsx';
 import ReportesView from './views/ReportesView.jsx';
 import { useStore } from './state/StoreContext.jsx';
+import { moverFocoConFlechas } from './utils/keyboardNavigation.js';
 
 function Toast() {
   const { state, dispatch } = useStore();
@@ -25,7 +28,12 @@ function Toast() {
     const timer = setTimeout(() => dispatch({ type: 'CLEAR_TOAST' }), 3200);
     return () => clearTimeout(timer);
   }, [state.toast, dispatch]);
-  return <div id="toast-root" aria-live="polite">{state.toast && <div className={`toast ${state.toast.error ? 'error' : ''}`} role="status">{state.toast.message}</div>}</div>;
+  const tipo = tipoToast(state.toast);
+  return <div id="toast-root" aria-live="polite" aria-atomic="true">
+    {state.toast && <div className={`toast toast--with-icon ${tipo.clase}`} role={tipo.clase === 'error' || tipo.clase === 'warning' ? 'alert' : 'status'}>
+      <UiIcon name={tipo.icono}/><span><strong className="toast-title">{tipo.texto}.</strong> {state.toast.message}</span>
+    </div>}
+  </div>;
 }
 
 export default function App() {
@@ -35,6 +43,24 @@ export default function App() {
   const titulo = pathname === '/login' ? 'Iniciar sesión' : pathname === '/registro' ? 'Registro' : pathname === '/operacion' ? 'Operación' : pathname.startsWith('/admin') ? 'Administración' : 'Pedidos';
   const count = state.cart.reduce((sum, item) => sum + item.quantity, 0);
   useEffect(() => { document.title = `${titulo} · LoyOrder`; }, [titulo]);
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (event.defaultPrevented || event.repeat) return;
+      const isCartKey = event.key === 'F8' || (event.altKey && event.code === 'KeyC');
+      if (usuario?.rol === 'CLIENTE' && isCartKey && !event.ctrlKey && !event.metaKey && !state.confirmandoPedido) {
+        // Do not close the drawer while a nested confirmation or address modal is open.
+        const dialogs = [...document.querySelectorAll('[data-loy-dialog="true"]')];
+        if (dialogs.length && (!state.drawerOpen || dialogs.length > 1)) return;
+        event.preventDefault();
+        dispatch({ type: state.drawerOpen ? 'CLOSE_CART' : 'OPEN_CART' });
+        return;
+      }
+      moverFocoConFlechas(event);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [usuario?.rol, state.drawerOpen, state.confirmandoPedido, dispatch]);
+
   return <><Navbar/>{usuario && avisoSesion && <div className="container" role="status">
     Tu sesión está por vencer. Si necesitas volver a entrar, puedes retomar el trabajo con tu misma cuenta.
   </div>}<Routes>
@@ -55,5 +81,5 @@ export default function App() {
     <Route path="/admin/reportes" element={<ProtectedRoute roles={['ADMINISTRADOR']}><ReportesView/></ProtectedRoute>}/>
     <Route path="/admin/configuracion" element={<ProtectedRoute roles={['ADMINISTRADOR']}><AdminConfig/></ProtectedRoute>}/>
     <Route path="*" element={<Navigate replace to={rutaInicial(usuario)}/>}/>
-  </Routes><footer className="site-footer"><div className="container"><span className="logo"><span className="logo-mark">✳</span>Loy<span>Order</span></span><p>Hecho con sabor y cariño · Demo React © 2026</p></div></footer>{usuario?.rol === 'CLIENTE' && <button className="cart-fab" aria-label="Abrir carrito" onClick={() => dispatch({ type: 'OPEN_CART' })}>🛒{count > 0 && <b>{count}</b>}</button>}{usuario?.rol === 'CLIENTE' && <CartDrawer/>}<Toast/></>;
+  </Routes><footer className="site-footer"><div className="container"><span className="logo"><UiIcon name="logo" className="logo-mark"/>Loy<span>Order</span></span><p>Hecho con sabor y cariño · © 2026 LoyOrder · Íconos de <a href="https://www.flaticon.es/" target="_blank" rel="noopener noreferrer">Flaticon</a></p></div></footer>{usuario?.rol === 'CLIENTE' && <button className="cart-fab" aria-label="Abrir carrito (F8)" title="Carrito: F8 · Cerrar: Esc" onClick={() => dispatch({ type: 'OPEN_CART' })}><UiIcon name="cart"/><span className="sr-only">Abrir carrito</span>{count > 0 && <b>{count}</b>}</button>}{usuario?.rol === 'CLIENTE' && <CartDrawer/>}<Toast/>{usuario && <p className="shortcut-hint" role="note">Atajos: Shift + flechas para navegar · Esc para cerrar{usuario.rol === 'CLIENTE' ? ' · F8 para el carrito' : ''}</p>}</>;
 }

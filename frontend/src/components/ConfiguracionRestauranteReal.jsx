@@ -24,19 +24,20 @@ export default function ConfiguracionRestauranteReal() {
     event.preventDefault(); setGuardando(true); setError('');setAviso('');
     try {
       await guardarConfiguracionReal(prepararConfiguracionAdmin(datos));
-      setAviso('Configuración real guardada en PostgreSQL.');
+      setAviso('Los cambios del restaurante se guardaron correctamente.');
     } catch(e) { setError(e.message); } finally { setGuardando(false); }
   }
   async function accionImpresora(tipo) {
     setGuardando(true);setError('');setAviso('');
     try {
-      const respuesta = tipo==='guardar' ? await guardarCajaReal(impresora) : await probarCajaReal();
-      setAviso(tipo==='guardar'?'Impresora de caja guardada.':`Prueba enviada a impresora: ${JSON.stringify(respuesta)}`);
+      if (tipo === 'guardar') await guardarCajaReal(impresora);
+      else await probarCajaReal();
+      setAviso(tipo==='guardar'?'Impresora de caja guardada.':'Se envió un ticket para comprobar la impresora.');
     } catch(e) { setError(e.message); } finally { setGuardando(false); }
   }
-  return <section className="admin-metricas" aria-label="Configuración real del restaurante">
-    <div><span className="eyebrow orange">E17 · CONFIGURACIÓN PERSISTENTE</span><h2>Parámetros del restaurante (servidor)</h2><p>Estos valores se guardan en PostgreSQL. Los métodos de pago proceden del catálogo sincronizado con Loyverse.</p></div>
-    {cargando && <p role="status">Cargando configuración del servidor…</p>}
+  return <section className="admin-metricas" aria-label="Configuración del restaurante">
+    <div><span className="eyebrow orange">CONFIGURACIÓN DEL RESTAURANTE</span><h2>Preferencias del restaurante</h2><p>Administra tus horarios, entregas y cobros. Los métodos de pago disponibles se mantienen vinculados con Loyverse.</p></div>
+    {cargando && <p role="status">Cargando la configuración…</p>}
     {error && <p role="alert" className="checkout-error">{error}</p>}{aviso && <p role="status" className="settings-hint">{aviso}</p>}
     {datos && <form className="settings-grid" onSubmit={guardar}>
       <section className="surface settings-card"><h3>Horarios y entrega</h3><div className="settings-two">
@@ -51,14 +52,14 @@ export default function ConfiguracionRestauranteReal() {
         {datos.metodosPago.map(m => <label key={m.id} className="settings-payment"><span>{m.nombre}<small>{m.vinculado?'Vinculado a Loyverse':'Sin vinculación'}</small></span>
           <input type="checkbox" checked={m.activo && m.vinculado} disabled={!m.vinculado} onChange={e => setDatos(d => ({ ...d, metodosPago: d.metodosPago.map(x=>x.id===m.id?{...x,activo:e.target.checked}:x) }))}/></label>)}
       </section>
-      <div className="settings-save"><button type="submit" className="button primary" disabled={guardando || !datos.metodosPago.some(m=>m.activo&&m.vinculado) || ![datos.permiteDomicilio,datos.permiteRecoleccion].some(Boolean)}>{guardando?'Guardando…':'Guardar en servidor'}</button></div>
+      <div className="settings-save"><button type="submit" className="button primary" disabled={guardando || !datos.metodosPago.some(m=>m.activo&&m.vinculado) || ![datos.permiteDomicilio,datos.permiteRecoleccion].some(Boolean)}>{guardando?'Guardando…':'Guardar cambios'}</button></div>
     </form>}
-    <section className="surface settings-card"><h3>Impresora de caja (TCP)</h3><p>Configuración del dispositivo físico. Las pruebas se realizan desde el backend, no desde el navegador.</p>
+    <section className="surface settings-card"><h3>Impresora de caja</h3><p>Guarda los datos de la impresora y comprueba que pueda recibir tickets.</p>
       <div className="settings-two"><label className="settings-field">Nombre<input value={impresora.nombre} maxLength={100} onChange={e=>setImpresora(v=>({...v,nombre:e.target.value}))}/></label>
         <label className="settings-field">IP de impresora<input value={impresora.direccionIp} placeholder="192.168.1.50" onChange={e=>setImpresora(v=>({...v,direccionIp:e.target.value}))}/></label></div>
       <label><input type="checkbox" checked={impresora.activa} onChange={e=>setImpresora(v=>({...v,activa:e.target.checked}))}/> Habilitada</label>
       <div className="printer-actions"><button type="button" className="button primary" disabled={guardando} onClick={()=>accionImpresora('guardar')}>Guardar impresora</button>
-        <button type="button" className="button outline" disabled={guardando||!impresora.activa} onClick={()=>accionImpresora('probar')}>Imprimir ticket de prueba</button></div>
+        <button type="button" className="button outline" disabled={guardando||!impresora.activa} onClick={()=>accionImpresora('probar')}>Comprobar impresión</button></div>
     </section>
   </section>;
 }
