@@ -31,6 +31,7 @@ public static class ApiHost
         builder.Services.AddScoped<EditarMenu>();
         builder.AgregarSincronizacion();
         builder.AgregarImpresion();
+        builder.AgregarProxy();
         builder.Services.AddScoped<IPedidoClienteRepository, PedidoClienteRepository>();
         builder.Services.AddScoped<PedidosCliente>();
         builder.Services.AddScoped<ICrearPedidoRepository, CrearPedidoRepository>();
@@ -59,6 +60,7 @@ public static class ApiHost
         if(ventasHabilitadas) builder.Services.AddHostedService<VentasPendientes>();
         configurar?.Invoke(builder.Services);
         var app = builder.Build();
+        app.UsarProxy();   // 7.3.5: antes del límite de intentos, para contar por navegador detrás de Nginx
         app.UseExceptionHandler();
         app.UseStatusCodePages();
         app.UseCors("Frontend");

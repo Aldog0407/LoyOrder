@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using System.Net.Http.Json;
 using System.Net;
 using System.Text.Json;
@@ -133,9 +133,50 @@ try
     await Verificar("/api/v1/catalogo", 409, "restaurante");
     catalogo.Restaurante = new(1,"t1",2);
     await VerificarAcceso();
+    await VerificarProxy();
     Console.WriteLine($"{total} pruebas aprobadas.");
 }
 finally { await app.StopAsync(); }
+
+// 7.3.5 · Detrás del Nginx del frontend cada navegador tiene su propio límite de intentos de acceso, pero solo si la
+// petición viene de una red de Proxy:RedesConfiables. Se levantan dos API aparte con el límite de intentos activo.
+async Task VerificarProxy()
+{
+    async Task<(int Primero, int Ultimo, int Otro)> Intentos(string? redes)
+    {
+        string[] argumentos = redes is null ? [] : [$"--Proxy:RedesConfiables={redes}"];
+        await using var api = ApiHost.Crear(argumentos, s => s.AddSingleton<IUsuarioRepository>(users));
+        api.Urls.Add("http://127.0.0.1:0");
+        await api.StartAsync();
+        try
+        {
+            using var http = new HttpClient { BaseAddress = new Uri(api.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()) };
+            async Task<int> Login(string ip)
+            {
+                using var pedido = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
+                    { Content = JsonContent.Create(new { correo = "noexiste@prueba.test", contrasena = "incorrecta" }) };
+                pedido.Headers.Add("X-Forwarded-For", ip);
+                using var r = await http.SendAsync(pedido);
+                return (int)r.StatusCode;
+            }
+            var primero = await Login("100.100.0.1");
+            for (var i = 1; i < 20; i++) await Login("100.100.0.1");
+            return (primero, await Login("100.100.0.1"), await Login("100.100.0.2"));
+        }
+        finally { await api.StopAsync(); }
+    }
+    var confiable = await Intentos("127.0.0.0/8");
+    if (confiable != (401, 429, 401)) throw new Exception($"Con Nginx confiable cada navegador debe tener su límite: {confiable}");
+    Console.WriteLine($"OK {++total}: detrás de un proxy confiable el límite de intentos es por navegador");
+    var sinConfigurar = await Intentos(null);
+    if (sinConfigurar != (401, 429, 429)) throw new Exception($"Sin redes confiables X-Forwarded-For no debe contar: {sinConfigurar}");
+    Console.WriteLine($"OK {++total}: sin redes confiables se ignora X-Forwarded-For (no se puede falsificar la IP)");
+    var confiableAjena = await Intentos("10.99.0.0/16");
+    if (confiableAjena != (401, 429, 429)) throw new Exception($"Solo la red configurada puede mandar X-Forwarded-For: {confiableAjena}");
+    Console.WriteLine($"OK {++total}: un cliente fuera de la red confiable no puede cambiar su IP con el encabezado");
+    try { ApiHost.Crear(["--Proxy:RedesConfiables=no-es-red"]).Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>>().Value.ToString(); throw new Exception("Aceptó una red inválida"); }
+    catch (InvalidOperationException e) when (e.Message.Contains("red inválida")) { Console.WriteLine($"OK {++total}: una red inválida se rechaza al arrancar"); }
+}
 async Task VerificarAcceso()
 {
     fake.Fallo=0;

@@ -1,9 +1,10 @@
 ﻿<#
-LoyOrder - Equipo de base de datos (actividad 7.1.7, despliegue temprano)
+LoyOrder - Equipo de base de datos (actividades 7.1.7 y 7.3.5, despliegue en 3 equipos)
 
 Prepara PostgreSQL para que la API, desde OTRO equipo de la VPN Tailscale, se conecte a la base loyorder:
   1. Crea la base loyorder y corre el esquema y los objetos del equipo (solo si la base no existe).
-  2. Corre las migraciones de autenticación por correo y de sincronización (son seguras de repetir).
+  2. Corre todas las migraciones del repo en orden (son seguras de repetir): correo, sincronización, notificaciones,
+     checkout, ventas, edición del menú y de pedidos, estaciones y administración.
   3. Pone la contraseña de loyorder_app_user (el usuario con privilegios mínimos que usa la API).
   4. Abre PostgreSQL solo a la red de Tailscale (100.64.0.0/10): listen_addresses, pg_hba.conf y firewall.
 
@@ -78,6 +79,8 @@ CorrerArchivo "LoyOrderCheckout.sql"                # pedidos persistidos e idem
 CorrerArchivo "LoyOrderVentas.sql"                  # registro y reconciliación de ventas
 CorrerArchivo "LoyOrderEdicionMenu.sql"            # datos locales del menú
 CorrerArchivo "LoyOrderEdicionPedidos.sql"          # anulación de artículos
+CorrerArchivo "LoyOrderEstaciones.sql"              # 7.2.21: reasignar categorías y variantes entre estaciones
+CorrerArchivo "LoyOrderAdministracion.sql"          # configuración del restaurante y dashboard
 Write-Host ("  Tablas: " + (Consulta "loyorder" "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"))
 
 # 2. Usuario de la aplicación

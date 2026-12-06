@@ -1,10 +1,10 @@
-# Despliegue temprano en 3 equipos (actividad 7.1.7)
+# Despliegue en 3 equipos (actividades 7.1.7 y 7.3.5)
 
 **Objetivo:** que LoyOrder corra repartido en **3 equipos distintos**: frontend, API y base de datos. Así lo pide la rúbrica en "Uso de servidores": "corre distribuido en al menos 3 equipos (Frontend, Backend y Base de datos)… mediante redes locales o mediante una VPN entre los equipos personales".
 
 **Conexión:** los 3 equipos se conectan con una **VPN Tailscale**, así que cada integrante puede estar en su casa. Tailscale da a cada equipo una IP fija del rango `100.64.0.0/10`. Los scripts abren los puertos **solo para ese rango**: nadie fuera de la VPN puede entrar a la BD ni a la API.
 
-Responde al diagrama de despliegue de la actividad 3.4.
+Responde al diagrama de despliegue de la actividad 3.4. La 7.3.5 (despliegue completo) actualizó los scripts para todas las funciones del sistema: migraciones de pedidos, estaciones y administración, correo, ventas en Loyverse, ticket y comandas. La lista de recorrido para la evidencia está en `docs/ACTIVIDAD_7_3_5.md`.
 
 ## Arquitectura
 
@@ -15,7 +15,7 @@ Navegador (cualquier equipo de la VPN)
 Equipo 1 · FRONTEND ── Nginx: sirve la compilación de React y reenvía /api y /health
    │  http://IP_API:5080
    ▼
-Equipo 2 · API ─────── ASP.NET Core (.NET 10) en modo Production
+Equipo 2 · API ─────── ASP.NET Core (.NET 10) en modo Production ── TCP 9100 ──► impresoras térmicas (misma red física)
    │  PostgreSQL 5432 con el usuario loyorder_app_user (privilegios mínimos)
    ▼
 Equipo 3 · BD ──────── PostgreSQL con la base loyorder (22 tablas, vistas, funciones y procedimientos)
@@ -24,10 +24,12 @@ Equipo 3 · BD ──────── PostgreSQL con la base loyorder (22 tabl
 | Equipo | Capa | Responsable | Software | Puerto abierto (solo VPN) |
 |---|---|---|---|---|
 | 1 | Frontend (React + Nginx) | [nombre] | Node 20.19+ o 22.12+, Nginx para Windows | 8080 |
-| 2 | API REST (ASP.NET Core) | [nombre] | .NET SDK 10 | 5080 |
+| 2 | API REST (ASP.NET Core) | Carlos (junto a la impresora térmica) | .NET SDK 10 | 5080 |
 | 3 | Base de datos (PostgreSQL) | [nombre] | PostgreSQL 17 o 18 | 5432 |
 
 Los 3 necesitan Git, el repo actualizado (`git pull origin main`) y Tailscale.
+
+**La API va en el equipo que está junto a las impresoras.** La API manda los tickets (7.2.11) y las comandas (7.2.20) por TCP al puerto 9100 de cada impresora, y las impresoras solo se alcanzan desde su misma red física: por Tailscale, desde otra casa, no se llega a ellas.
 
 **Por qué Nginx reenvía la API:** el navegador solo habla con `http://IP_FRONT:8080`. React llama a `/api/v1/...` en ese mismo origen y Nginx lo pasa a la API. Así no hace falta abrir CORS para otras direcciones y la API no queda expuesta a los navegadores.
 
@@ -63,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File deploy\bd\preparar_bd.ps1 -DatosSemilla
 
 El script hace lo siguiente:
 - Pide la contraseña de `postgres` y una **contraseña nueva para `loyorder_app_user`**. Esa contraseña se le pasa en persona al responsable de la API; no se escribe en ningún archivo ni en el chat del equipo.
-- Crea la base `loyorder` y corre `LoyOrderEsquema.sql`, `LoyOrderObjetos_y_Permisos.sql` y `LoyOrderAutenticacionCorreo.sql`. También aplica las migraciones repetibles `LoyOrderSincronizacion.sql`, `LoyOrderNotificaciones.sql`, `LoyOrderCheckout.sql`, `LoyOrderVentas.sql`, `LoyOrderEdicionMenu.sql` y `LoyOrderEdicionPedidos.sql`. Si la base ya existe, conserva sus datos y aplica únicamente las migraciones. No vuelve a ejecutar el esquema ni la semilla.
+- Crea la base `loyorder` y corre `LoyOrderEsquema.sql`, `LoyOrderObjetos_y_Permisos.sql` y `LoyOrderAutenticacionCorreo.sql`. También aplica las migraciones repetibles `LoyOrderSincronizacion.sql`, `LoyOrderNotificaciones.sql`, `LoyOrderCheckout.sql`, `LoyOrderVentas.sql`, `LoyOrderEdicionMenu.sql`, `LoyOrderEdicionPedidos.sql`, `LoyOrderEstaciones.sql` y `LoyOrderAdministracion.sql`, en el mismo orden que las pruebas de PostgreSQL. Si la base ya existe, conserva sus datos y aplica únicamente las migraciones. No vuelve a ejecutar el esquema ni la semilla.
 - Con `-DatosSemilla`, si la base se acaba de crear, carga `LoyOrderDatosSemilla.sql`: el restaurante 9001, clientes, productos y pedidos de demostración. Ese script solo acepta una base vacía. Si el equipo de la BD ya tiene la base con la semilla cargada, basta con correr el script: solo configura la contraseña y el acceso remoto.
 - Configura `listen_addresses = '*'` y agrega a `pg_hba.conf` esta regla (deja respaldo en `pg_hba.conf.antes_loyorder`):
   ```
@@ -78,21 +80,29 @@ Al final imprime la IP del equipo, que se le pasa al responsable de la API.
 
 PowerShell **como administrador** la primera vez, para abrir el firewall:
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\api\iniciar_api.ps1 -IpBd 100.x.y.z -AbrirFirewall
+powershell -ExecutionPolicy Bypass -File deploy\api\iniciar_api.ps1 -IpBd 100.x.y.z -IpFront 100.g.h.i -AbrirFirewall
 ```
 
 Las veces siguientes basta una PowerShell normal:
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\api\iniciar_api.ps1 -IpBd 100.x.y.z
+powershell -ExecutionPolicy Bypass -File deploy\api\iniciar_api.ps1 -IpBd 100.x.y.z -IpFront 100.g.h.i
 ```
 Si no cambió el código, se puede agregar `-SinCompilar` para que arranque más rápido.
 
 El script hace lo siguiente:
 - Comprueba que llega a la BD (puerto 5432).
+- **La primera vez** pregunta y guarda en `%APPDATA%\LoyOrder\api_despliegue.xml` (fuera del repositorio):
+  - La contraseña de `loyorder_app_user`.
+  - El token de la **cuenta de prueba** de Loyverse (opcional). Con él, la API sincroniza el catálogo y el inventario (7.2.3) y puede registrar las ventas (7.2.13).
+  - Si se activa el **correo** (opcional): servidor SMTP, remitente y contraseña de aplicación. Con él funcionan la verificación de cuentas, la recuperación de contraseña y los avisos de pedido. Los enlaces de los correos apuntan a `http://IP_FRONT:8080`, por eso necesita `-IpFront`.
+  - Si se registran las **ventas entregadas** en la cuenta de prueba de Loyverse (opcional) y el id de la variante del costo de envío.
+  - La dirección y el teléfono del restaurante para el ticket, y la página de códigos de la impresora (ver el Paso 6).
+
+  Los secretos (contraseñas, token y las claves de firma y de códigos) quedan **cifrados con la cuenta de Windows de ese equipo (DPAPI)**: otra cuenta u otro equipo no pueden leerlos.
+- **Las veces siguientes** usa lo guardado. Con `-Reconfigurar` vuelve a preguntar todo.
 - Compila la API en Release en `publish\api`. Esa carpeta está en `.gitignore`, no se sube.
-- Pide la contraseña de `loyorder_app_user`.
-- Pide, opcional, el token de la **cuenta de prueba** de Loyverse. Con token, la API sincroniza el catálogo y el inventario cada `intervalo_sincronizacion` minutos (actividad 7.2.3, ver `docs/ACTIVIDAD_7_2_3.md`). Con Enter vacío arranca sin sincronización. El token solo vive en la variable `Loyverse__Token` de esa ventana.
-- Genera la clave de firma de los JWT (`Auth__SigningKey`) en memoria y arranca en `http://0.0.0.0:5080` con `ASPNETCORE_ENVIRONMENT=Production`.
+- Arranca en `http://0.0.0.0:5080` con `ASPNETCORE_ENVIRONMENT=Production`. La clave de firma de los JWT ya no cambia en cada arranque: **reiniciar la API ya no cierra las sesiones**.
+- Configura `Proxy__RedesConfiables=100.64.0.0/10`. Así la API toma la IP real del navegador que Nginx manda en `X-Forwarded-For` y **el límite de intentos de acceso es por navegador**. Solo confía en ese encabezado si viene de la red de Tailscale, así que nadie puede falsificar su IP.
 
 **La ventana debe quedarse abierta.** Ctrl+C detiene la API.
 
@@ -121,21 +131,27 @@ Para detener Nginx: `cd C:\nginx; .\nginx.exe -s stop`.
 powershell -ExecutionPolicy Bypass -File deploy\verificar.ps1 -IpBd 100.a.b.c -IpApi 100.d.e.f -IpFront 100.g.h.i
 ```
 
-Las 7 pruebas deben salir **OK**:
+Las 9 pruebas deben salir **OK**:
 - Puerto de la BD abierto.
 - Puerto de la API abierto.
 - `/health/live`.
-- `/health/ready`: la API llega a la BD.
+- `/health/ready`: la API llega a la BD y a las tablas de las migraciones.
 - Nginx sirve `/login`.
 - `/health/ready` a través de Nginx.
-- `/api/v1/categorias` sin sesión responde **401**.
+- Sin sesión responden **401**: `/api/v1/categorias`, `/api/v1/catalogo` y `/api/v1/operacion/pedidos`.
+
+En el **equipo de la API** se agregan las impresoras, porque es el que imprime:
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\verificar.ps1 -IpBd 100.a.b.c -IpApi 100.d.e.f -IpFront 100.g.h.i -IpImpresora 192.168.x.y -IpCocina 192.168.x.z
+```
+Cada impresora debe tener su puerto 9100 abierto. La tabla que imprime el script, con la fecha y el equipo, es la evidencia.
 
 ## Paso 5. Cuentas de prueba
 
 1. Abre `http://IP_FRONT:8080/registro` y crea `cliente@loyorder.test`, `operador@loyorder.test` y `admin@loyorder.test`. La contraseña debe tener de 8 a 128 caracteres y al menos un símbolo.
 Las cuentas de la semilla (`@loyorder.invalid`) **no pueden iniciar sesión**; su contraseña es inválida a propósito. Para la demostración se crean cuentas nuevas:
 
-2. En el **equipo de la BD**, convierte 2 de ellas en personal del primer restaurante (el 9001 si se cargó la semilla). Esto se hace por SQL porque la gestión de personal (CU-07) todavía no está programada:
+2. En el **equipo de la BD**, convierte 2 de ellas en personal del primer restaurante (el 9001 si se cargó la semilla). El primer operador y el primer administrador se dan de alta por SQL; después el administrador cambia roles y activa o desactiva empleados en su pantalla de usuarios:
    ```powershell
    $psql = (Get-ChildItem "C:\Program Files\PostgreSQL\*\bin\psql.exe" | Select-Object -Last 1).FullName
    & $psql -U postgres -d loyorder -c "INSERT INTO empleado(id_empleado,id_restaurante,rol) SELECT id_usuario,(SELECT min(id_restaurante) FROM restaurante),'OPERADOR' FROM usuario WHERE correo='operador@loyorder.test'"
@@ -143,11 +159,23 @@ Las cuentas de la semilla (`@loyorder.invalid`) **no pueden iniciar sesión**; s
    ```
 3. Inicia sesión con cada una. El cliente debe llegar a `/menu`, el operador a `/operacion` y el administrador a `/admin`.
 
+## Paso 6. Impresoras térmicas (equipo de la API)
+
+1. Conecta cada impresora con cable de red al **mismo router que el equipo de la API**. Para ver su IP, imprime su hoja de autoprueba: apágala, mantén presionado el botón de avance de papel y enciéndela.
+2. Como **administrador**:
+   - Da de alta la **impresora de caja** en la configuración del restaurante.
+   - Da de alta las **impresoras de cocina y las estaciones** en "Estaciones", y asigna a cada estación sus categorías o variantes.
+   - Con una sola impresora, puede ser la misma IP para la caja y para una estación.
+3. En Swagger (`http://IP_API:5080/swagger`), con la sesión de administrador, llama `POST /api/v1/impresion/caja/prueba`.
+4. En la hoja impresa, revisa cuál de los bloques (PC850, PC858 o WPC1252) muestra bien "áéíóú ñ ¿Sí? ¡Listo!".
+5. Si no es PC858, vuelve a arrancar la API con `-Reconfigurar` y escribe la página de códigos correcta.
+6. Ver `docs/ACTIVIDAD_7_2_11.md` (ticket) y `docs/ACTIVIDAD_7_2_20.md` (comandas).
+
 ## Evidencias para el documento del equipo
 
 1. Consola de Tailscale, en **Machines**, con los 3 equipos conectados. Tapa los correos.
 2. Ventana de la API corriendo con la IP del equipo, y `/health/ready` respondiendo "Disponible".
-3. Resultado de `verificar.ps1` con las 7 pruebas en OK.
+3. Resultado de `verificar.ps1` con las 9 pruebas en OK, más las de las impresoras desde el equipo de la API.
 4. El login abierto en `http://IP_FRONT:8080` desde un **cuarto equipo o celular** conectado a la VPN, con cada rol entrando a su vista.
 5. Las reglas de firewall `LoyOrder ... (Tailscale)` con el rango 100.64.0.0/10. Sirven también para el criterio de seguridad.
 
@@ -173,10 +201,15 @@ Las cuentas de la semilla (`@loyorder.invalid`) **no pueden iniciar sesión**; s
 | Error 502 en `/api/...` | Nginx no llega a la API | Firewall del equipo de la API (correr `-AbrirFirewall` como administrador) |
 | El mapa no carga | Falta el token público de Mapbox o tiene restricción de URL | Paso 3.2 |
 
-## Limitaciones conocidas (pendientes para el despliegue completo 7.3.5)
+## Limitaciones conocidas
 
+Resueltas en la 7.3.5:
+- **La clave de firma se generaba en cada arranque.** Ahora se guarda cifrada con DPAPI y las sesiones sobreviven al reinicio de la API. Las sesiones siguen en memoria: si se **detiene** la API, hay que volver a entrar.
+- **El límite de intentos de acceso era compartido.** Ahora es por navegador detrás de Nginx (`Proxy__RedesConfiables`).
+- **Faltaban migraciones y configuración.** Ya se aplican todas las migraciones del repo, y la configuración de correo, ventas, ticket e impresión se pide al arrancar la API.
+- **Datos de demostración.** El menú, los pedidos, el seguimiento, el historial y el dashboard ya leen de la API.
+
+Siguen abiertas:
 - **Sin HTTPS.** El tráfico va cifrado dentro de la VPN, pero el sitio es `http://`. Para HTTPS se puede usar `tailscale cert` con MagicDNS.
-- **La API corre en una ventana, no como servicio.** Si se cierra la ventana o se reinicia el equipo, hay que volver a arrancarla.
-- **La clave de firma se genera en cada arranque.** Al reiniciar la API todos deben volver a iniciar sesión; las sesiones ya vivían en memoria.
-- **Límite de intentos de acceso compartido.** El límite de 20 intentos por minuto se cuenta por IP. Detrás de Nginx todos los navegadores llegan con la IP del equipo del frontend, así que comparten ese límite. Para corregirlo, la API debe leer `X-Forwarded-For` (`UseForwardedHeaders`); Nginx ya lo envía.
-- **Datos de demostración.** La sincronización con Loyverse (7.2.3) ya llena las tablas del catálogo, pero el menú, el seguimiento y el dashboard del frontend siguen con datos de demostración hasta que el catálogo (7.2.4) y los pedidos lean de la API.
+- **La API corre en una ventana, no como servicio.** Si se cierra la ventana o se reinicia el equipo, hay que volver a arrancarla con `iniciar_api.ps1 -SinCompilar`.
+- **Las impresoras solo funcionan en la red física de la API.** Si la API no está junto a las impresoras, el sistema funciona igual, pero los tickets y las comandas salen como "no impresos" con aviso al operador.
