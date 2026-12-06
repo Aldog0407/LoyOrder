@@ -22,6 +22,7 @@ public sealed class Errores(IProblemDetailsService problemas, ILogger<Errores> l
             ConflictoEstacionException => (409, error.Message),
             AdministradorEstacionException => (403, "No es posible administrar las estaciones."),
             TicketNoPermitidoException => (409, error.Message),
+            ComandaNoPermitidaException => (409, error.Message),
             ImpresoraNoConfiguradaException => (409, error.Message),
             ImpresoraNoDisponibleException => (503, "No se pudo conectar con la impresora. Revisa que esté encendida y conectada a la red."),
             AccesoReporteException => (403, "La cuenta no administra un restaurante activo para consultar reportes."),

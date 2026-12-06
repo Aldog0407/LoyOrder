@@ -5,6 +5,7 @@ import { money } from '../utils/formato.js';
 import Modal from '../components/Modal.jsx';
 import EditarPedido from '../components/EditarPedido.jsx';
 import { avisoTicket, reimprimirTicket } from '../services/ticket.js';
+import { adelantarPedido, avisoComandas, reintentarComandas } from '../services/comandas.js';
 import { imprimirTicketNavegador, puedeImprimirTicket } from '../services/ticketNavegador.js';
 
 const ACCIONES_CANCELACION = {
@@ -50,7 +51,9 @@ export default function OperatorView() {
     try {
       if (estado === 'REINTENTAR_VENTA') await reintentarVenta(folio);
       else if (estado === 'REIMPRIMIR_TICKET') setAviso(`Ticket de ${folio} reimpreso en ${(await reimprimirTicket(folio)).impresora}.`);
-      else setAviso(avisoTicket(await cambiarEstadoPedido(folio, estado, motivo)));
+      else if (estado === 'ADELANTAR') setAviso(`${folio} adelantado. ${avisoComandas(await adelantarPedido(folio))}`.trim());
+      else if (estado === 'REINTENTAR_COMANDAS') setAviso(avisoComandas(await reintentarComandas(folio)));
+      else { const respuesta = await cambiarEstadoPedido(folio, estado, motivo); setAviso(avisoTicket(respuesta) || avisoComandas(respuesta)); }
       setCierre(null);
       ocupado.current = false;
       await cargar();
@@ -85,6 +88,8 @@ export default function OperatorView() {
         {p.estado === 'En preparación' && <button className="button primary" disabled={!!actualizando} onClick={() => void cambiar(p.folio, p.tipoEntrega === 'Domicilio' ? 'Enviado' : 'Listo para recoger')}>{p.tipoEntrega === 'Domicilio' ? 'Marcar Enviado' : 'Listo para recoger'}</button>}
         {['Enviado', 'Listo para recoger'].includes(p.estado) && <button className="button primary" disabled={!!actualizando} onClick={() => void cambiar(p.folio, 'Entregado')}>Marcar entregado</button>}
         {['Enviado', 'Listo para recoger', 'Entregado'].includes(p.estado) && <button className="button outline" disabled={!!actualizando} onClick={() => void cambiar(p.folio, 'REIMPRIMIR_TICKET')}>Reimprimir ticket</button>}
+        {p.estado === 'En preparación' && <button className="button outline" disabled={!!actualizando} onClick={() => void cambiar(p.folio, 'ADELANTAR')}>Adelantar pedido</button>}
+        {p.estado === 'En preparación' && <button className="button outline" disabled={!!actualizando} onClick={() => void cambiar(p.folio, 'REINTENTAR_COMANDAS')}>Reintentar comandas</button>}
         <button className="button outline" type="button" disabled={!puedeImprimirTicket(p, !!actualizando)} onClick={() => { try { imprimirTicketNavegador(p); } catch (fallo) { setError(fallo.message); } }}>Imprimir en navegador</button>
         {ACCIONES_CANCELACION[p.estado] && <button className="button outline" disabled={!!actualizando} onClick={() => setCierre({ folio: p.folio, estado: p.estado })}>{ACCIONES_CANCELACION[p.estado].boton}</button>}
         <button className="button outline" disabled={!!actualizando} onClick={() => setEditando(p.folio)}>

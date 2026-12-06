@@ -132,6 +132,7 @@ try
     total += await VentasPostgres.ComprobarAsync(fuente);
     total += await EdicionMenuPostgres.ComprobarAsync(fuente);
     total += await TicketPostgres.ComprobarAsync(fuente);
+    total += await ComandaPostgres.ComprobarAsync(fuente);
     total += await ReportesPostgres.ComprobarAsync(fuente);
     total += await EstacionesPostgres.ComprobarAsync(fuente, cadena);
     Console.WriteLine($"\n{total} pruebas aprobadas.");

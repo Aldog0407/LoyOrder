@@ -25,7 +25,58 @@ public static class ConfigurarImpresion
         builder.Services.AddSingleton(sp => new ConfiguracionTicket(cfg["Ticket:Direccion"], cfg["Ticket:Telefono"],
             sp.GetRequiredService<TimeZoneInfo>()));
         builder.Services.AddScoped<ServicioTicket>();
+        // 7.2.20 · comandas por estación
+        builder.Services.AddScoped<IComandaRepository, ComandaRepository>();
+        builder.Services.AddScoped<ServicioComandas>();
     }
+}
+
+/// <summary>
+/// Imprimir nunca debe tumbar una operación que ya se guardó (aceptar, agregar o anular): si la base de datos falla al
+/// registrar la comanda, se regresa un aviso en lugar de un error. El servicio se pide solo cuando se usa.
+/// </summary>
+public static class ImpresionSegura
+{
+    public static async Task<ResultadoComandas?> ComandasAsync(Func<ServicioComandas, Task<ResultadoComandas?>> imprimir, HttpContext contexto)
+    {
+        try { return await imprimir(contexto.RequestServices.GetRequiredService<ServicioComandas>()); }
+        catch (Exception e) when (e is DependenciaNoDisponibleException or PedidoNoEncontradoException)
+        {
+            return new ResultadoComandas(0, 0, ["El pedido se guardó, pero no se pudieron registrar las comandas. Usa \"Reintentar comandas\"."]);
+        }
+    }
+}
+
+[ProducesResponseType(typeof(ErrorApi), 400)]
+[ProducesResponseType(typeof(ErrorApi), 401)]
+[ProducesResponseType(typeof(ErrorApi), 403)]
+[ProducesResponseType(typeof(ErrorApi), 404)]
+[ProducesResponseType(typeof(ErrorApi), 409)]
+[ProducesResponseType(typeof(ErrorApi), 503)]
+[ApiController, Route("api/v1/operacion/pedidos"), Authorize(Roles = Roles.Operador)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class ComandasController(ServicioComandas comandas) : ControllerBase
+{
+    private long Operador => long.Parse(User.FindFirstValue("sub")!, CultureInfo.InvariantCulture);
+
+    [Microsoft.AspNetCore.Http.EndpointSummary("Adelantar un pedido: reimprime sus comandas con la marca PRIORITARIO")]
+    [Microsoft.AspNetCore.Http.EndpointDescription("Solo pedidos en preparación de tu restaurante. Imprime una comanda prioritaria en cada estación del pedido. Una impresora caída no es error: la respuesta lo indica en avisos.")]
+    [ProducesResponseType(typeof(ResultadoComandas), 200)]
+    [HttpPost("{folio}/prioritario")]
+    public async Task<IActionResult> Adelantar([StringLength(30)] string folio, CancellationToken ct) =>
+        Ok(await comandas.ImprimirPrioritarioAsync(Operador, folio, ct));
+
+    [Microsoft.AspNetCore.Http.EndpointSummary("Reintentar las comandas pendientes o fallidas del pedido")]
+    [ProducesResponseType(typeof(ResultadoComandas), 200)]
+    [HttpPost("{folio}/comandas/reintentar")]
+    public async Task<IActionResult> Reintentar([StringLength(30)] string folio, CancellationToken ct) =>
+        Ok(await comandas.ReintentarAsync(Operador, folio, ct));
+
+    [Microsoft.AspNetCore.Http.EndpointSummary("Consultar las comandas del pedido y su estado de impresión")]
+    [ProducesResponseType(typeof(IReadOnlyList<ComandaRegistrada>), 200)]
+    [HttpGet("{folio}/comandas")]
+    public async Task<IActionResult> Listar([StringLength(30)] string folio, CancellationToken ct) =>
+        Ok(await comandas.ListarAsync(Operador, folio, ct));
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

@@ -73,6 +73,15 @@ static class Pruebas
         return Task.CompletedTask;
     }
 
+    public static Task Prueba_DobleAltoParaArticulosDeComanda()
+    {
+        // 7.2.20: los artículos de la comanda van a doble alto (GS ! 0x01), sin perder las 48 columnas.
+        var b = EscPos.Codificar(new([new("1 x Alitas 10 piezas", Negrita: true, Alto: true)]), PaginaCodigos.Pc858);
+        Afirmar.Cierto(Afirmar.Contiene(b, 0x1D, 0x21, 0x01) && Afirmar.Contiene(b, 0x1D, 0x21, 0), "doble alto y regreso");
+        Afirmar.Cierto(!Afirmar.Contiene(b, 0x1D, 0x21, 0x11), "no usa doble ancho");
+        return Task.CompletedTask;
+    }
+
     public static Task Prueba_AcentosYEnieEnCadaPagina()
     {
         var pc858 = EscPos.Codificar(new([new("áñÍ¿¡")]), PaginaCodigos.Pc858);

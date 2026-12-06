@@ -11,8 +11,9 @@ public enum Alineacion { Izquierda, Centro, Derecha }
 /// <param name="Texto">Sin saltos de línea. Ya viene partido al ancho que le corresponde.</param>
 /// <param name="Doble">Doble alto y doble ancho (24 columnas).</param>
 /// <param name="Invertido">Blanco sobre negro; el texto se rellena a todo el ancho para que la banda quede completa.</param>
+/// <param name="Alto">Solo doble alto: sigue con 48 columnas (artículos de las comandas, 7.2.20).</param>
 public sealed record LineaImpresion(string Texto, Alineacion Alineacion = Alineacion.Izquierda, bool Negrita = false,
-    bool Doble = false, bool Invertido = false);
+    bool Doble = false, bool Invertido = false, bool Alto = false);
 
 public sealed record DocumentoImpresion(IReadOnlyList<LineaImpresion> Lineas)
 {

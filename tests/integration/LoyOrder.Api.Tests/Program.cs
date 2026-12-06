@@ -19,6 +19,7 @@ var catalogo = new CatalogoPrueba();
 var menu = new MenuPrueba();
 var tickets = new TicketsPrueba();
 var impresora = new ImpresoraPrueba();
+var comandas = new ComandasPrueba();
 await using var app = ApiHost.Crear(["--Auth:SesionMaximaMinutos=60", "--CorreoAutenticacion:Habilitado=false", "--Notificaciones:Habilitado=false", "--Ventas:Habilitado=false", "--Sincronizacion:Automatica=false"], services =>
 {
     services.AddDataProtection().UseEphemeralDataProtectionProvider();
@@ -36,6 +37,7 @@ await using var app = ApiHost.Crear(["--Auth:SesionMaximaMinutos=60", "--CorreoA
     services.AddSingleton<IMenuRepository>(menu);
     services.AddSingleton<ITicketRepository>(tickets);
     services.AddSingleton<IImpresoraTermica>(impresora);
+    services.AddSingleton<IComandaRepository>(comandas);
 });
 // La suite combinada supera los 20 intentos por minuto del acceso normal.
 // Este servidor temporal comprueba permisos y flujos sin limitar la frecuencia.
@@ -288,6 +290,36 @@ async Task VerificarAcceso()
     client.DefaultRequestHeaders.Authorization=null;
     await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/ticket",401);
     await Check(HttpMethod.Post,"/api/v1/impresion/caja/prueba",401);
+
+    // 7.2.20 · CU-18: comandas por estación (solo OPERADOR)
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/prioritario",401);
+    foreach (var cuentaComandas in new[] { "cliente@prueba.test","admin@prueba.test" })
+    {
+        client.DefaultRequestHeaders.Authorization=new("Bearer",await Login(cuentaComandas));
+        await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/prioritario",403);
+        await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/comandas/reintentar",403);
+        await Check(HttpMethod.Get,"/api/v1/operacion/pedidos/PRUEBA-1/comandas",403);
+    }
+    client.DefaultRequestHeaders.Authorization=new("Bearer",await Login("operador@prueba.test"));
+    comandas.Activo = true;
+    var impresasAntes = impresora.Impresos.Count;
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/estado",200,new {estado="En preparación"});
+    await Impresos(impresasAntes+1,"al aceptar sale la comanda normal de su estación");
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/estado",200,new {estado="En preparación"});
+    await Impresos(impresasAntes+1,"aceptar dos veces no repite las comandas");
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/prioritario",200);
+    if (!impresora.Impresos[^1].Doc.ComoTexto().Contains("PRIORITARIO")) throw new Exception("Falta la marca PRIORITARIO");
+    await Impresos(impresasAntes+2,"adelantar reimprime con la marca PRIORITARIO");
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/RECIBIDO-1/prioritario",409);
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/AJENO/prioritario",404);
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/"+new string('x',31)+"/prioritario",400);
+    impresora.Caida=true;
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/prioritario",200);
+    impresora.Caida=false;
+    await Check(HttpMethod.Get,"/api/v1/operacion/pedidos/PRUEBA-1/comandas",200);
+    await Check(HttpMethod.Post,"/api/v1/operacion/pedidos/PRUEBA-1/comandas/reintentar",200);
+    await Impresos(impresasAntes+3,"con la impresora caída no se imprime y el reintento la manda");
+    client.DefaultRequestHeaders.Authorization=null;
     client.DefaultRequestHeaders.Authorization=new("Bearer",await Login());
     var operacionCheckout = Guid.NewGuid();
     var nuevaCompra = new SolicitudPedido(operacionCheckout,"Recolección",1,200,[new(11,2,100)],null);
@@ -552,4 +584,36 @@ sealed class ImpresoraPrueba : IImpresoraTermica
         Impresos.Add((encabezado, true));
         return Task.CompletedTask;
     }
+}
+
+// 7.2.20 · doble del repositorio de comandas
+sealed class ComandasPrueba : IComandaRepository
+{
+    private static readonly EstacionComanda Cocina = new(1, "Alitas", new ImpresoraDestino(9, "Cocina", "127.0.0.1"));
+    private readonly List<(long Id, string Tipo, DocumentoImpresion Doc, bool? Exito)> comandas = [];
+    /// <summary>Hasta que empiezan las pruebas de comandas, el pedido no tiene artículos: no altera las cuentas del ticket.</summary>
+    public bool Activo { get; set; }
+    public Task<DatosComandas?> ObtenerAsync(long idOperador, string folio, CancellationToken ct) => Task.FromResult(folio switch
+    {
+        "PRUEBA-1" or "RECIBIDO-1" => new DatosComandas(1, 1, folio, folio == "PRUEBA-1" ? "En preparación" : "Recibido", "Recolección",
+            DateTimeOffset.UtcNow, Activo ? [new(new(1, "Refresco", "Cola", 2, null), Cocina)] : []),
+        _ => (DatosComandas?)null,
+    });
+    public Task<ModificacionComanda?> UltimaModificacionAsync(long idPedido, long idRestaurante, CancellationToken ct) => Task.FromResult<ModificacionComanda?>(null);
+    public Task<bool> TieneComandasAsync(long idPedido, string tipo, CancellationToken ct) => Task.FromResult(comandas.Any(c => c.Tipo == tipo));
+    public Task<long> RegistrarAsync(long idPedido, EstacionComanda estacion, string tipo, DocumentoImpresion documento, CancellationToken ct)
+    {
+        comandas.Add((comandas.Count + 1, tipo, documento, null));
+        return Task.FromResult((long)comandas.Count);
+    }
+    public Task RegistrarResultadoAsync(long idComanda, bool exito, CancellationToken ct)
+    {
+        var i = (int)idComanda - 1;
+        comandas[i] = comandas[i] with { Exito = exito };
+        return Task.CompletedTask;
+    }
+    public Task<IReadOnlyList<ComandaPendiente>> PorReintentarAsync(long idPedido, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ComandaPendiente>>(comandas.Where(c => c.Exito != true).Select(c => new ComandaPendiente(c.Id, Cocina, c.Tipo, c.Doc)).ToList());
+    public Task<IReadOnlyList<ComandaRegistrada>> ListarAsync(long idPedido, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ComandaRegistrada>>(comandas.Select(c => new ComandaRegistrada(c.Id, "Alitas", c.Tipo, c.Exito == true ? "Enviada" : "Fallida", 1, DateTimeOffset.UtcNow)).ToList());
 }

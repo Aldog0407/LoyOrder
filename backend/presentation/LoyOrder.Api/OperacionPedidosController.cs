@@ -12,6 +12,8 @@ namespace LoyOrder.Api;
 public sealed record CambiarEstadoPedido(string Estado,string? Motivo);
 /// <summary>Respuesta al despachar: lo mismo que EstadoPedidoActualizado más el resultado del ticket (7.2.11).</summary>
 public sealed record EstadoPedidoConTicket(string Folio,string Estado,TicketDespacho Ticket);
+/// <summary>Respuesta al aceptar: lo mismo que EstadoPedidoActualizado más el resultado de las comandas (7.2.20).</summary>
+public sealed record EstadoPedidoConComandas(string Folio,string Estado,ResultadoComandas Comandas);
 [ProducesResponseType(typeof(ErrorApi),400)]
 [ProducesResponseType(typeof(ErrorApi),401)]
 [ProducesResponseType(typeof(ErrorApi),403)]
@@ -46,6 +48,10 @@ public sealed class OperacionPedidosController(OperacionPedidos pedidos) : Contr
         var resultado = await pedidos.CambiarAsync(Operador,folio,datos.Estado,datos.Motivo,ct);
         // 7.2.11 · CU-19: al despachar sale el ticket en la impresora de caja. El estado ya quedó guardado:
         // si la impresora falla, la respuesta lleva un aviso y el operador puede reimprimir.
+        // 7.2.20 · CU-18: al aceptar salen las comandas por estación, con la misma regla.
+        if (resultado.Estado == "En preparación")
+            return Ok(new EstadoPedidoConComandas(resultado.Folio,resultado.Estado,
+                (await ImpresionSegura.ComandasAsync(async s => await s.ImprimirNormalesAsync(Operador,resultado.Folio,ct),HttpContext))!));
         if (!ServicioTicket.EsDespacho(resultado.Estado)) return Ok(resultado);
         var tickets = HttpContext.RequestServices.GetRequiredService<ServicioTicket>();
         return Ok(new EstadoPedidoConTicket(resultado.Folio,resultado.Estado,await tickets.ImprimirEnDespachoAsync(Operador,resultado.Folio,ct)));
@@ -58,19 +64,29 @@ public sealed class OperacionPedidosController(OperacionPedidos pedidos) : Contr
 
     [HttpPost("{folio}/articulos")]
     [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(ResultadoComandas), 200)]
     public async Task<IActionResult> AgregarArticulo(string folio, AgregarArticuloPedido datos,
         [FromServices] EdicionPedidos edicion, CancellationToken ct)
     {
         await edicion.AgregarAsync(Operador, folio, datos, ct);
-        return NoContent();
+        return await ComandaDeModificacion(folio, ct);
     }
 
     [HttpPost("{folio}/articulos/anular")]
     [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(ResultadoComandas), 200)]
     public async Task<IActionResult> AnularArticulo(string folio, AnularArticuloPedido datos,
         [FromServices] EdicionPedidos edicion, CancellationToken ct)
     {
         await edicion.AnularAsync(Operador, folio, datos, ct);
-        return NoContent();
+        return await ComandaDeModificacion(folio, ct);
+    }
+
+    // 7.2.20 · CU-18 FA 3.a: con el pedido en preparación sale la comanda ADICIONAL o de ANULACIÓN en la estación
+    // del artículo (200 con el resultado). En Recibido no se imprime nada y la respuesta sigue siendo 204.
+    private async Task<IActionResult> ComandaDeModificacion(string folio, CancellationToken ct)
+    {
+        var resultado = await ImpresionSegura.ComandasAsync(s => s.ImprimirModificacionAsync(Operador, folio, ct), HttpContext);
+        return resultado is null ? NoContent() : Ok(resultado);
     }
 }
