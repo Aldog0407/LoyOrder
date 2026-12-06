@@ -16,6 +16,8 @@ public sealed record ArticuloOrigen(string Id, string Nombre, string? Descripcio
 public sealed record CategoriaOrigen(string Id, string Nombre, bool Eliminada);
 public sealed record ExistenciaOrigen(string VarianteId, decimal Existencias);
 public sealed record TiendaOrigen(string Id, string Nombre);
+/// <summary>Tipo de pago de Loyverse (req. 12): CASH, NONINTEGRATEDCARD, etc.</summary>
+public sealed record TipoPagoOrigen(string Id, string Nombre, string Tipo, bool Eliminado);
 
 /// <summary>Punto de venta del que se copia el catálogo. Lo implementa el adaptador de Loyverse.</summary>
 public interface IOrigenCatalogo
@@ -26,6 +28,8 @@ public interface IOrigenCatalogo
     /// <summary>Artículos modificados desde <paramref name="desde"/> (todos si es null), incluidos los eliminados.</summary>
     Task<IReadOnlyList<ArticuloOrigen>> ArticulosAsync(string idTienda, DateTimeOffset? desde, CancellationToken ct);
     Task<IReadOnlyList<ExistenciaOrigen>> ExistenciasAsync(string idTienda, CancellationToken ct);
+    /// <summary>Tipos de pago de la cuenta, incluidos los eliminados. Por defecto ninguno (dobles de prueba antiguos).</summary>
+    Task<IReadOnlyList<TipoPagoOrigen>> TiposPagoAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<TipoPagoOrigen>>([]);
 }
 
 // Errores del punto de venta, sin depender de Loyverse (la API los traduce a respuestas HTTP).
@@ -65,7 +69,14 @@ public interface ICatalogoRepository
     Task<int> GuardarExistenciasAsync(IReadOnlyList<ExistenciaOrigen> existencias, CancellationToken ct);
     Task<int> CategoriasSinEstacionAsync(long idRestaurante, CancellationToken ct);
     Task<IReadOnlyList<RegistroSincronizacion>> HistorialAsync(long idRestaurante, int cantidad, CancellationToken ct);
+    /// <summary>
+    /// Inserta los métodos de pago nuevos (activos) y actualiza el nombre de los existentes por id de Loyverse, sin tocar
+    /// si el administrador los activó o desactivó; los eliminados en Loyverse se desactivan. Devuelve cuántos cambiaron.
+    /// </summary>
+    Task<int> GuardarMetodosPagoAsync(long idRestaurante, IReadOnlyList<MetodoPagoGuardar> metodos, CancellationToken ct) => Task.FromResult(0);
 }
+
+public sealed record MetodoPagoGuardar(string IdLoyverse, string Nombre, bool Eliminado);
 
 // ------------------------------------------------------------------ resultado
 
@@ -73,7 +84,7 @@ public sealed record ResumenSincronizacion(
     long IdRestaurante, string IdTiendaLoyverse, bool Completa, DateTimeOffset Inicio, DateTimeOffset Fin,
     int CategoriasNuevas, int CategoriasActualizadas, int ProductosNuevos, int ProductosActualizados,
     int ProductosEliminados, int VariantesNuevas, int VariantesActualizadas, int ExistenciasActualizadas,
-    int CategoriasSinEstacion, string? Aviso);
+    int CategoriasSinEstacion, string? Aviso, int MetodosPagoActualizados = 0);
 
 public static class TiposSincronizacion
 {
@@ -112,6 +123,7 @@ public sealed class SincronizarCatalogo(IOrigenCatalogo origen, ICatalogoReposit
         var idCatalogo = await repositorio.IniciarRegistroAsync(restaurante.IdRestaurante, TiposSincronizacion.Catalogo, inicio, ct);
         ResultadoCatalogo catalogo;
         DateTimeOffset? desde;
+        int metodosPago;
         try
         {
             var ultima = await repositorio.UltimaCorrectaAsync(restaurante.IdRestaurante, TiposSincronizacion.Catalogo, ct);
@@ -120,8 +132,11 @@ public sealed class SincronizarCatalogo(IOrigenCatalogo origen, ICatalogoReposit
             var articulos = await origen.ArticulosAsync(tienda, desde, ct);
             var (cats, productos) = Preparar(restaurante.IdRestaurante, categorias, articulos);
             catalogo = await repositorio.GuardarCatalogoAsync(restaurante.IdRestaurante, cats, productos, ct);
+            // Métodos de pago (req. 12): el checkout solo ofrece los que tienen id de Loyverse, y la venta (7.2.13) lo usa.
+            metodosPago = await repositorio.GuardarMetodosPagoAsync(restaurante.IdRestaurante,
+                PrepararMetodosPago(await origen.TiposPagoAsync(ct)), ct);
             await repositorio.TerminarRegistroAsync(idCatalogo, TiposSincronizacion.Correcta, reloj.GetUtcNow(), null,
-                JsonSerializer.Serialize(new { completa = desde is null, catalogo }, Json), ct);
+                JsonSerializer.Serialize(new { completa = desde is null, catalogo, metodosPagoActualizados = metodosPago }, Json), ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -150,8 +165,22 @@ public sealed class SincronizarCatalogo(IOrigenCatalogo origen, ICatalogoReposit
         return new ResumenSincronizacion(restaurante.IdRestaurante, tienda, desde is null, inicio, reloj.GetUtcNow(),
             catalogo.CategoriasNuevas, catalogo.CategoriasActualizadas, catalogo.ProductosNuevos, catalogo.ProductosActualizados,
             catalogo.ProductosEliminados, catalogo.VariantesNuevas, catalogo.VariantesActualizadas, existencias, sinEstacion,
-            sinEstacion > 0 ? "Hay categorías nuevas sin estación asignada" : null);
+            sinEstacion > 0 ? "Hay categorías nuevas sin estación asignada" : null, metodosPago);
     }
+
+    /// <summary>
+    /// Los nombres por defecto de Loyverse ("Cash" y "Card") se muestran en español; los que el restaurante renombró en su
+    /// Back Office se conservan. Se descartan los que no traen id.
+    /// </summary>
+    public static IReadOnlyList<MetodoPagoGuardar> PrepararMetodosPago(IReadOnlyList<TipoPagoOrigen> tipos) =>
+        tipos.Where(t => !string.IsNullOrWhiteSpace(t.Id)).Select(t =>
+        {
+            var nombre = (LimpiadorHtml.Limpiar(t.Nombre) ?? "").Replace('\n', ' ');
+            if (string.Equals(nombre, "Cash", StringComparison.OrdinalIgnoreCase) && t.Tipo == "CASH") nombre = "Efectivo";
+            else if (string.Equals(nombre, "Card", StringComparison.OrdinalIgnoreCase) && t.Tipo.Contains("CARD", StringComparison.Ordinal)) nombre = "Tarjeta";
+            if (string.IsNullOrEmpty(nombre)) nombre = t.Tipo == "CASH" ? "Efectivo" : "Pago";
+            return new MetodoPagoGuardar(t.Id.Trim(), nombre.Length > 50 ? nombre[..50] : nombre, t.Eliminado);
+        }).ToList();
 
     /// <summary>Tienda vinculada (CU-08 RN-03). Si no hay y la cuenta tiene una sola tienda, se vincula esa.</summary>
     private async Task<string> TiendaAsync(RestauranteSincronizable restaurante, CancellationToken ct)

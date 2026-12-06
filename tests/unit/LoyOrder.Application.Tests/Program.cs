@@ -49,6 +49,10 @@ sealed class OrigenFalso : IOrigenCatalogo
         if (FallarEnExistencias is not null) throw FallarEnExistencias;
         return Task.FromResult<IReadOnlyList<ExistenciaOrigen>>(Existencias);
     }
+    public List<TipoPagoOrigen> TiposPago { get; } = [];
+    public Exception? FallarEnTiposPago { get; set; }
+    public Task<IReadOnlyList<TipoPagoOrigen>> TiposPagoAsync(CancellationToken ct) =>
+        FallarEnTiposPago is not null ? throw FallarEnTiposPago : Task.FromResult<IReadOnlyList<TipoPagoOrigen>>(TiposPago);
 }
 
 sealed class RepositorioFalso : ICatalogoRepository
@@ -83,6 +87,12 @@ sealed class RepositorioFalso : ICatalogoRepository
     public Task<int> GuardarExistenciasAsync(IReadOnlyList<ExistenciaOrigen> e, CancellationToken ct) { ExistenciasGuardadas.Add(e); return Task.FromResult(e.Count); }
     public Task<int> CategoriasSinEstacionAsync(long id, CancellationToken ct) => Task.FromResult(SinEstacion);
     public Task<IReadOnlyList<RegistroSincronizacion>> HistorialAsync(long id, int n, CancellationToken ct) => Task.FromResult<IReadOnlyList<RegistroSincronizacion>>([]);
+    public List<IReadOnlyList<MetodoPagoGuardar>> MetodosGuardados { get; } = [];
+    public Task<int> GuardarMetodosPagoAsync(long id, IReadOnlyList<MetodoPagoGuardar> metodos, CancellationToken ct)
+    {
+        MetodosGuardados.Add(metodos);
+        return Task.FromResult(metodos.Count);
+    }
 }
 
 sealed class RelojFalso(DateTimeOffset inicio) : TimeProvider
@@ -284,6 +294,27 @@ static partial class Pruebas
         await Datos.Lanza<SincronizacionEnCursoException>(() => s.EjecutarAsync(null, default));
         origen.Pausa.SetResult();
         await primera;
+    }
+
+    public static async Task Prueba_ImportaLosMetodosDePagoDeLoyverse()
+    {
+        var (origen, repo, _, s) = Datos.Crear();
+        origen.TiposPago.AddRange([new("pt-cash", "Cash", "CASH", false), new("pt-card", "Card", "NONINTEGRATEDCARD", false),
+            new("pt-tr", "Transferencia BBVA", "OTHER", false), new("pt-old", "Vales", "OTHER", true), new(" ", "Sin id", "OTHER", false)]);
+        var r = await s.EjecutarAsync(null, default);
+        var guardados = repo.MetodosGuardados.Single();
+        Datos.Igual("pt-cash:Efectivo,pt-card:Tarjeta,pt-tr:Transferencia BBVA,pt-old:Vales",
+            string.Join(",", guardados.Select(m => $"{m.IdLoyverse}:{m.Nombre}")), "nombres en español y renombrados conservados; sin id descartado");
+        Datos.Cierto(guardados.Single(m => m.IdLoyverse == "pt-old").Eliminado, "el eliminado va marcado para desactivarse");
+        Datos.Igual(4, r.MetodosPagoActualizados, "conteo en el resumen");
+    }
+
+    public static async Task Prueba_FallaDeTiposDePagoMarcaElCatalogoComoFallido()
+    {
+        var (origen, repo, _, s) = Datos.Crear();
+        origen.FallarEnTiposPago = new OrigenNoDisponibleException();
+        await Datos.Lanza<OrigenNoDisponibleException>(() => s.EjecutarAsync(null, default));
+        Datos.Cierto(repo.Registros.Single(x => x.Tipo == TiposSincronizacion.Catalogo).Estado == TiposSincronizacion.Fallida, "corrida de catálogo fallida");
     }
 
     public static async Task Prueba_AvisaDeCategoriasSinEstacion()

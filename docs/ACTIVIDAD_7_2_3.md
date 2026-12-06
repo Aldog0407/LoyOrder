@@ -28,6 +28,15 @@ Las dos formas comparten un candado, así que nunca corren dos sincronizaciones 
 | Existencias de variantes que no están en el catálogo | Se ignoran. |
 | Categorías sin estación de preparación asignada | Se avisa en el resumen (CU-10 FA 4.a). La sincronización sigue. |
 
+**Métodos de pago (agregado el 6 dic, req. 12).**
+- La sincronización también trae los tipos de pago de la cuenta (`GET /payment_types`) y los guarda en `metodo_pago` con su id de Loyverse.
+- Sin esto, una base nueva (sin la semilla) no tenía métodos de pago y el checkout no podía confirmar pedidos. El checkout solo ofrece métodos con id de Loyverse, y el registro de ventas (7.2.13) usa ese id.
+- **Nuevos:** entran activos.
+- **Existentes:** solo se actualiza su nombre. Si el administrador los activó o desactivó en la configuración del restaurante, eso se respeta.
+- **Eliminados en Loyverse:** se desactivan.
+- **Nombres:** los que vienen por defecto en Loyverse ("Cash" y "Card") se muestran como "Efectivo" y "Tarjeta"; los que el restaurante renombró se conservan.
+- **Errores:** si Loyverse falla al traerlos, la corrida de catálogo queda como fallida, igual que con las categorías.
+
 Primero se descarga todo y después se guarda en **una sola transacción**. Si Loyverse falla a la mitad, la base de datos no queda con un catálogo a medias.
 
 Cada corrida deja dos filas en `sincronizacion`, una de tipo `Catálogo` y otra de tipo `Inventario`. Cada fila tiene estado `En proceso`, `Correcta` o `Fallida`, sus fechas y un resumen en `resumen` (jsonb) con los conteos. Cuando una corrida falla, `detalle_error` guarda un mensaje fijo, por ejemplo "El token de Loyverse no es válido" o "No fue posible conectar con Loyverse". Nunca guarda el token ni las respuestas de Loyverse o de PostgreSQL.

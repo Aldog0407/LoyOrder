@@ -20,7 +20,9 @@ Las contraseñas se piden en pantalla; no se guardan en ningún archivo.
 param(
     [string]$Psql = "",
     [string]$RedVpn = "100.64.0.0/10",
-    [switch]$DatosSemilla
+    [switch]$DatosSemilla,
+    # Si la base no tiene ningún restaurante (sin semilla), se crea este; el administrador ajusta lo demás en su pantalla.
+    [string]$NombreRestaurante = "LoyOrder"
 )
 $ErrorActionPreference = "Stop"
 $raiz = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -82,6 +84,18 @@ CorrerArchivo "LoyOrderEdicionPedidos.sql"          # anulación de artículos
 CorrerArchivo "LoyOrderEstaciones.sql"              # 7.2.21: reasignar categorías y variantes entre estaciones
 CorrerArchivo "LoyOrderAdministracion.sql"          # configuración del restaurante y dashboard
 Write-Host ("  Tablas: " + (Consulta "loyorder" "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"))
+
+# Sin restaurante la sincronización y el catálogo responden 409. La semilla trae el 9001; sin semilla se crea uno.
+# Los métodos de pago los trae la sincronización desde la cuenta de PRUEBA de Loyverse (Cash y Card).
+if ((Consulta "loyorder" "SELECT count(*) FROM restaurante") -eq "0") {
+    if ($NombreRestaurante.Length -lt 1 -or $NombreRestaurante.Length -gt 150) { throw "-NombreRestaurante debe tener de 1 a 150 caracteres." }
+    "INSERT INTO restaurante (nombre, horario_apertura, horario_cierre, costo_envio) SELECT :'nombre', '09:00', '22:00', 0 WHERE NOT EXISTS (SELECT 1 FROM restaurante);" |
+        & $Psql -U postgres -h localhost -d loyorder -v ON_ERROR_STOP=1 -q -v "nombre=$NombreRestaurante"
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el restaurante." }
+    Write-Host "  Restaurante creado: $NombreRestaurante (horario 09:00 a 22:00, envío `$0; se ajusta en la configuración del administrador)"
+} else {
+    Write-Host ("  Restaurante(s) existente(s): " + (Consulta "loyorder" "SELECT string_agg(id_restaurante || ' ' || nombre, ', ') FROM restaurante"))
+}
 
 # 2. Usuario de la aplicación
 Write-Host "`n[2/4] Contraseña de loyorder_app_user (la misma que se escribirá en el equipo de la API)"

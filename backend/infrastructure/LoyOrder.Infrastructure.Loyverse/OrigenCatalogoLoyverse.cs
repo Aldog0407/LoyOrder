@@ -27,6 +27,11 @@ public sealed class OrigenCatalogoLoyverse(ILoyverseClient loyverse) : IOrigenCa
             .GroupBy(n => n.VarianteId)
             .Select(g => new ExistenciaOrigen(g.Key, g.Sum(n => n.Existencias))).ToList(), ct);
 
+    /// <summary>Tipos de pago de la cuenta (req. 12), incluidos los eliminados para desactivarlos en LoyOrder.</summary>
+    public Task<IReadOnlyList<TipoPagoOrigen>> TiposPagoAsync(CancellationToken ct) => Traducir(async () =>
+        (IReadOnlyList<TipoPagoOrigen>)(await loyverse.ObtenerTiposPagoAsync(ct))
+            .Select(t => new TipoPagoOrigen(t.Id, t.Nombre, t.Tipo, t.EliminadoEn is not null)).ToList(), ct);
+
     /// <summary>Precio y disponibilidad salen de la tienda vinculada; si la variante no está en esa tienda, no se vende en línea.</summary>
     public static ArticuloOrigen Convertir(Articulo a, string idTienda) => new(
         a.Id, a.Nombre, a.Descripcion, a.CategoriaId, a.UrlImagen, a.ControlaInventario, a.EliminadoEn is not null,

@@ -8,21 +8,21 @@ Todas están en el repositorio y corren sin la cuenta real de Loyverse, sin toke
 
 | Área | Actividad | Unitarias (Application, Loyverse, ESC/POS) | API (HTTP) | PostgreSQL real | Frontend | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Sincronización con Loyverse | 7.2.3, 7.1.5 | 19 + 24 | 11 | 5 grupos | — | 59 |
+| Sincronización con Loyverse | 7.2.3, 7.1.5 | 21 + 25 | 11 | 6 grupos | — | 63 |
 | Catálogo por categorías | 7.2.4 | 7 | 10 | 1 grupo | 8 | 26 |
 | Ticket de venta ESC/POS | 7.2.11 | 8 + 9 | 27 | 1 grupo | 2 | 47 |
 | Comandas por estación ESC/POS | 7.2.20 | 6 + 1 | 20 | 1 grupo | 2 | 30 |
-| **Total** | | **74** | **68** | **8 grupos** | **12** | **162** |
+| **Total** | | **77** | **68** | **9 grupos** | **12** | **166** |
 
 Al 6 de diciembre de 2026 todas pasan en la laptop de Carlos, junto con las del resto del equipo:
 
 | Proyecto | Pruebas |
 | --- | ---: |
-| `LoyOrder.Application.Tests` | 64 de 64 |
-| `LoyOrder.Infrastructure.Loyverse.Tests` | 32 de 32 |
+| `LoyOrder.Application.Tests` | 66 de 66 |
+| `LoyOrder.Infrastructure.Loyverse.Tests` | 33 de 33 |
 | `LoyOrder.Infrastructure.Impresion.Tests` | 10 de 10 |
 | `LoyOrder.Api.Tests` | 178 |
-| `LoyOrder.Persistence.Tests` | 23 de 23 |
+| `LoyOrder.Persistence.Tests` | 24 de 24 |
 | Frontend (`npm test`) | 89 de 89 |
 
 ## Qué cubre cada área
@@ -31,10 +31,10 @@ Al 6 de diciembre de 2026 todas pasan en la laptop de Carlos, junto con las del 
 
 | Proyecto y archivo | Qué prueba |
 | --- | --- |
-| `tests/unit/LoyOrder.Application.Tests/Program.cs` (19) | Primera sincronización completa e incrementales con `updated_at_min`; vinculación automática de la tienda; artículos sin categoría; precio variable o no disponible; eliminados sin borrar filas; HTML limpio; existencias de variantes desconocidas; categorías sin estación; registro de corridas correctas y fallidas; candado contra dos corridas a la vez. |
-| `tests/unit/LoyOrder.Infrastructure.Loyverse.Tests/Program.cs` (24) | Cliente de la API de Loyverse: paginación con cursor y detección de cursores repetidos; limitador de 290 peticiones por ventana con reloj inyectable; reintentos ante 429 (con `Retry-After`), 5xx y fallas de red solo en consultas; `CrearRecibo` sin reintentos para no duplicar la venta; 401; adaptador del catálogo (precio y disponibilidad de la tienda vinculada, existencias de esa tienda, traducción de errores). |
+| `tests/unit/LoyOrder.Application.Tests/Program.cs` (21) | Métodos de pago importados (nombres en español, renombrados conservados, eliminados marcados, falla registrada); primera sincronización completa e incrementales con `updated_at_min`; vinculación automática de la tienda; artículos sin categoría; precio variable o no disponible; eliminados sin borrar filas; HTML limpio; existencias de variantes desconocidas; categorías sin estación; registro de corridas correctas y fallidas; candado contra dos corridas a la vez. |
+| `tests/unit/LoyOrder.Infrastructure.Loyverse.Tests/Program.cs` (25) | Tipos de pago con eliminados; cliente de la API de Loyverse: paginación con cursor y detección de cursores repetidos; limitador de 290 peticiones por ventana con reloj inyectable; reintentos ante 429 (con `Retry-After`), 5xx y fallas de red solo en consultas; `CrearRecibo` sin reintentos para no duplicar la venta; 401; adaptador del catálogo (precio y disponibilidad de la tienda vinculada, existencias de esa tienda, traducción de errores). |
 | `tests/integration/LoyOrder.Api.Tests` (11) | `POST` y `GET /api/v1/sincronizacion`: 401, 403 para cliente y operador, 200 para administrador, 502 token inválido, 503 sin conexión y 409 sin tienda o en curso. |
-| `tests/integration/LoyOrder.Persistence.Tests` (grupos 1 a 5) | Con PostgreSQL y los scripts del repo: primera corrida, segunda incremental sin duplicados, historial, falla registrada y permisos mínimos de `loyorder_api` (sin DELETE en el catálogo). |
+| `tests/integration/LoyOrder.Persistence.Tests` (grupos 1 a 5 y `MetodosPagoPruebas.cs`) | Con PostgreSQL y los scripts del repo: primera corrida, segunda incremental sin duplicados, historial, falla registrada y permisos mínimos de `loyorder_api` (sin DELETE en el catálogo); métodos de pago: alta, respeto a lo que desactivó el administrador, renombre, eliminados y aislamiento por restaurante. |
 
 ### Catálogo por categorías (7.2.4)
 

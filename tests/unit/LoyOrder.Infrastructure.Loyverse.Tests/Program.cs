@@ -358,6 +358,17 @@ static partial class Pruebas
         Afirmar.Igual(-1m, existencias.Single(e => e.VarianteId == "v2").Existencias, "v2 (negativo, P17):");
     }
 
+    public static async Task Prueba_AdaptadorTraeTiposDePagoConEliminados()
+    {
+        var (c, h, _) = Fabrica.Crear();
+        h.Responder(HttpStatusCode.OK, """{"payment_types":[{"id":"pt-cash","name":"Cash","type":"CASH"},{"id":"pt-card","name":"Card","type":"NONINTEGRATEDCARD"},{"id":"pt-old","name":"Vales","type":"OTHER","deleted_at":"2026-11-01T10:00:00Z"}]}""");
+        var tipos = await new OrigenCatalogoLoyverse(c).TiposPagoAsync(default);
+        Afirmar.Igual(3, tipos.Count, "Tipos de pago:");
+        Afirmar.Igual("NONINTEGRATEDCARD", tipos.Single(t => t.Id == "pt-card").Tipo, "Tipo de la tarjeta:");
+        Afirmar.Igual(true, tipos.Single(t => t.Id == "pt-old").Eliminado, "Eliminado en Loyverse:");
+        Afirmar.Igual(false, tipos.Single(t => t.Id == "pt-cash").Eliminado, "Efectivo vigente:");
+    }
+
     public static async Task Prueba_AdaptadorTraduceLosErroresDeLoyverse()
     {
         var (c, h, _) = Fabrica.Crear();

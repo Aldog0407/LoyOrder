@@ -188,6 +188,40 @@ public sealed class CatalogoRepository(NpgsqlDataSource source) : ICatalogoRepos
         return (IReadOnlyList<RegistroSincronizacion>)lista;
     });
 
+    public Task<int> GuardarMetodosPagoAsync(long idRestaurante, IReadOnlyList<MetodoPagoGuardar> metodos, CancellationToken ct) => Ejecutar(async () =>
+    {
+        if (metodos.Count == 0) return 0;
+        await using var con = await source.OpenConnectionAsync(ct);
+        await using var tx = await con.BeginTransactionAsync(ct);
+        var cambios = 0;
+        foreach (var m in metodos)
+        {
+            // Existente: se actualiza el nombre y se desactiva si Loyverse lo eliminó; el "activo" que eligió el
+            // administrador (configuración del restaurante) no se toca.
+            await using var actualizar = new NpgsqlCommand("""
+                UPDATE public.metodo_pago SET nombre = $3, activo = CASE WHEN $4 THEN false ELSE activo END
+                 WHERE id_restaurante = $1 AND id_loyverse = $2 AND (nombre <> $3 OR ($4 AND activo))
+                """, con, tx);
+            actualizar.Parameters.AddWithValue(idRestaurante);
+            actualizar.Parameters.AddWithValue(m.IdLoyverse);
+            actualizar.Parameters.AddWithValue(m.Nombre);
+            actualizar.Parameters.AddWithValue(m.Eliminado);
+            cambios += await actualizar.ExecuteNonQueryAsync(ct);
+            if (m.Eliminado) continue;
+            await using var insertar = new NpgsqlCommand("""
+                INSERT INTO public.metodo_pago (id_restaurante, nombre, id_loyverse, activo)
+                SELECT $1, $3, $2, true
+                 WHERE NOT EXISTS (SELECT 1 FROM public.metodo_pago WHERE id_restaurante = $1 AND id_loyverse = $2)
+                """, con, tx);
+            insertar.Parameters.AddWithValue(idRestaurante);
+            insertar.Parameters.AddWithValue(m.IdLoyverse);
+            insertar.Parameters.AddWithValue(m.Nombre);
+            cambios += await insertar.ExecuteNonQueryAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return cambios;
+    });
+
     private static async Task<T> Ejecutar<T>(Func<Task<T>> accion)
     {
         try { return await accion(); }
