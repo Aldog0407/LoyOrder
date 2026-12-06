@@ -14,20 +14,20 @@ static class MetodosPagoPostgres
 
         var nuevos = await repo.GuardarMetodosPagoAsync(2, [new("pt-card", "Tarjeta", false), new("pt-cash", "Efectivo", false), new("pt-old", "Vales", true)], default);
         Exigir(nuevos == 2, $"inserta los vigentes y no el eliminado ({nuevos})");
-        Exigir(await Estado() == "pt-card:Tarjeta:True,pt-cash:Efectivo:True", "nuevos activos");
+        Exigir(await Estado() == "pt-card:Tarjeta:true,pt-cash:Efectivo:true", "nuevos activos");
 
         await Ejecutar(fuente, "UPDATE metodo_pago SET activo = false WHERE id_restaurante = 2 AND id_loyverse = 'pt-card'");   // el administrador la desactiva
         var iguales = await repo.GuardarMetodosPagoAsync(2, [new("pt-card", "Tarjeta", false), new("pt-cash", "Efectivo", false)], default);
         Exigir(iguales == 0, "sin cambios no actualiza nada");
-        Exigir(await Estado() == "pt-card:Tarjeta:False,pt-cash:Efectivo:True", "respeta lo que desactivó el administrador");
+        Exigir(await Estado() == "pt-card:Tarjeta:false,pt-cash:Efectivo:true", "respeta lo que desactivó el administrador");
 
         var cambios = await repo.GuardarMetodosPagoAsync(2, [new("pt-cash", "Efectivo MXN", false), new("pt-card", "Tarjeta", true)], default);
         Exigir(cambios == 1, $"solo cambia el renombrado ({cambios})");
         await repo.GuardarMetodosPagoAsync(2, [new("pt-cash", "Efectivo MXN", true)], default);
-        Exigir(await Estado() == "pt-card:Tarjeta:False,pt-cash:Efectivo MXN:False", "renombrado y eliminados desactivados, sin duplicados");
+        Exigir(await Estado() == "pt-card:Tarjeta:false,pt-cash:Efectivo MXN:false", "renombrado y eliminados desactivados, sin duplicados");
 
         await repo.GuardarMetodosPagoAsync(2, [new("pt-cash", "Efectivo MXN", false)], default);
-        Exigir(await Estado() == "pt-card:Tarjeta:False,pt-cash:Efectivo MXN:False", "un método que reaparece no se reactiva solo: lo decide el administrador");
+        Exigir(await Estado() == "pt-card:Tarjeta:false,pt-cash:Efectivo MXN:false", "un método que reaparece no se reactiva solo: lo decide el administrador");
         Exigir((long)(await Escalar(fuente, "SELECT count(*) FROM metodo_pago WHERE id_restaurante = 1 AND id_loyverse LIKE 'pt-%'"))! == 0, "no toca otros restaurantes");
         Console.WriteLine("  OK   métodos de pago de Loyverse: alta, respeto al administrador, renombre, eliminados y aislamiento");
         return 1;
