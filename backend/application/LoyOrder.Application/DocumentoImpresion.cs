@@ -101,12 +101,24 @@ public static class Papel
         if (actual.Length > 0 || primera) yield return (primera ? "" : prefijo) + actual;
     }
 
-    /// <summary>Quita saltos de línea, tabuladores y caracteres de control que romperían el formato o los comandos ESC/POS.</summary>
+    /// <summary>
+    /// Quita saltos de línea, tabuladores y caracteres de control que romperían el formato o los comandos ESC/POS, y junta
+    /// cada letra con su acento (Loyverse puede guardar "á" como "a" + acento combinante, que mide 2 y la impresora no tiene).
+    /// </summary>
     public static string Limpiar(string? texto)
     {
         if (string.IsNullOrEmpty(texto)) return "";
+        texto = UnirAcentos(texto);
         var limpio = new StringBuilder(texto.Length);
         foreach (var c in texto) limpio.Append(char.IsControl(c) ? ' ' : c);
         return string.Join(' ', limpio.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>Forma NFC ("a" + U+0301 → "á"); los acentos que queden sueltos se quitan en lugar de imprimirse como "?".</summary>
+    public static string UnirAcentos(string texto)
+    {
+        var unido = texto.Normalize(NormalizationForm.FormC);
+        if (!unido.Any(c => CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)) return unido;
+        return new string(unido.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
     }
 }

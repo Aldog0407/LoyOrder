@@ -93,6 +93,17 @@ static class Pruebas
         return Task.CompletedTask;
     }
 
+    public static Task Prueba_AcentoCombinanteDeLoyverseSeImprimeBien()
+    {
+        // Así llega de Loyverse "Hamburguesa clásica": "a" + U+0301 (acento combinante). Antes salía "cla?sica".
+        var b = EscPos.Codificar(new([new("Hamburguesa clásica")]), PaginaCodigos.Pc858);
+        Afirmar.Cierto(Afirmar.Contiene(b, (byte)'c', (byte)'l', 0xA0, (byte)'s'), "\"clásica\" con la á de PC858 (0xA0)");
+        Afirmar.Cierto(!Afirmar.Contiene(b, (byte)'a', (byte)'?'), "sin el ? del acento suelto");
+        var suelto = EscPos.Codificar(new([new("x́y")]), PaginaCodigos.Pc858);   // x con acento no existe junta
+        Afirmar.Cierto(Afirmar.Contiene(suelto, (byte)'x', (byte)'y') && !Afirmar.Contiene(suelto, (byte)'?'), "un acento que no se puede juntar se quita");
+        return Task.CompletedTask;
+    }
+
     public static Task Prueba_TextoNoPuedeMeterComandos()
     {
         // ESC p abre el cajón de dinero; GS V corta el papel. Si vinieran en un nombre, se imprimen como espacios.

@@ -70,7 +70,7 @@ public static class EscPos
         if (l.Doble) b.AddRange([Gs, (byte)'!', 0x11]);     // doble alto y doble ancho
         else if (l.Alto) b.AddRange([Gs, (byte)'!', 0x01]); // solo doble alto
         if (l.Invertido) b.AddRange([Gs, (byte)'B', 1]);    // blanco sobre negro
-        b.AddRange(pagina.Codificacion.GetBytes(SinControles(l.Texto)));
+        b.AddRange(pagina.Codificacion.GetBytes(SinControles(Papel.UnirAcentos(l.Texto))));
         b.Add(Lf);
         if (l.Invertido) b.AddRange([Gs, (byte)'B', 0]);
         if (l.Doble || l.Alto) b.AddRange([Gs, (byte)'!', 0]);

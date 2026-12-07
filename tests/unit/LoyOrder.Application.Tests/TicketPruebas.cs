@@ -108,6 +108,17 @@ static partial class Pruebas
         return Task.CompletedTask;
     }
 
+    public static Task Prueba_TicketJuntaAcentosCombinantesDeLoyverse()
+    {
+        // Loyverse guarda "Hamburguesa clásica" con la "a" y el acento separados (U+0301); en papel salía "cla?sica".
+        var pedido = DatosTicketPrueba.Domicilio() with { Articulos = [new("Hamburguesa clásica", null, 1, 115m, 115m, null)] };
+        var linea = FormatoTicket.Crear(pedido, DatosTicketPrueba.Config(), DatosTicketPrueba.Fecha, false).Lineas
+            .Single(l => l.Texto.StartsWith("1 x Hamburguesa"));
+        Datos.Cierto(linea.Texto.Contains("clásica") && !linea.Texto.Contains('́'), "acento junto");
+        Datos.Igual(48, linea.Texto.Length, "el importe sigue alineado a la derecha");
+        return Task.CompletedTask;
+    }
+
     public static Task Prueba_TicketLimpiaCaracteresDeControl()
     {
         var malicioso = DatosTicketPrueba.Domicilio() with { Cliente = "Ana\u001Bp\u0000\u001D Ruiz" };
