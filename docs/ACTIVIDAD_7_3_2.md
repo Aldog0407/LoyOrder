@@ -10,17 +10,17 @@ Todas están en el repositorio y corren sin la cuenta real de Loyverse, sin toke
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Sincronización con Loyverse | 7.2.3, 7.1.5 | 21 + 25 | 11 | 6 grupos | — | 63 |
 | Catálogo por categorías | 7.2.4 | 7 | 10 | 1 grupo | 8 | 26 |
-| Ticket de venta ESC/POS | 7.2.11 | 8 + 9 | 27 | 1 grupo | 2 | 47 |
+| Ticket de venta ESC/POS | 7.2.11 | 9 + 10 | 27 | 1 grupo | 2 | 49 |
 | Comandas por estación ESC/POS | 7.2.20 | 6 + 1 | 20 | 1 grupo | 2 | 30 |
-| **Total** | | **77** | **68** | **9 grupos** | **12** | **166** |
+| **Total** | | **79** | **68** | **9 grupos** | **12** | **168** |
 
-Al 6 de diciembre de 2026 todas pasan en la laptop de Carlos, junto con las del resto del equipo:
+Al 7 de diciembre de 2026 todas pasan en la laptop de Carlos, junto con las del resto del equipo:
 
 | Proyecto | Pruebas |
 | --- | ---: |
-| `LoyOrder.Application.Tests` | 66 de 66 |
+| `LoyOrder.Application.Tests` | 67 de 67 |
 | `LoyOrder.Infrastructure.Loyverse.Tests` | 33 de 33 |
-| `LoyOrder.Infrastructure.Impresion.Tests` | 10 de 10 |
+| `LoyOrder.Infrastructure.Impresion.Tests` | 11 de 11 |
 | `LoyOrder.Api.Tests` | 178 |
 | `LoyOrder.Persistence.Tests` | 24 de 24 |
 | Frontend (`npm test`) | 89 de 89 |
@@ -49,8 +49,8 @@ Al 6 de diciembre de 2026 todas pasan en la laptop de Carlos, junto con las del 
 
 | Proyecto y archivo | Qué prueba |
 | --- | --- |
-| `tests/unit/LoyOrder.Application.Tests/TicketPruebas.cs` (8) | 48 y 24 columnas con textos largos; ticket a domicilio igual al diseño 5.4; recoger con reimpresión y sin envío; caracteres de control; impresión en la caja del restaurante del operador; pedido cancelado, ajeno o sin impresora; despacho con impresora caída sin perder el estado; hoja de prueba del administrador. |
-| `tests/unit/LoyOrder.Infrastructure.Impresion.Tests` (9) | Bytes ESC/POS (inicio, página de códigos, negrita, doble tamaño, banda invertida, alineación y corte); acentos y ñ en PC858 y WPC1252; texto con `ESC p` bloqueado (no abre el cajón); hoja de prueba con las 3 páginas; configuración inválida; envío real por TCP a un servidor local; impresora apagada; impresora que no responde dentro del tiempo límite. |
+| `tests/unit/LoyOrder.Application.Tests/TicketPruebas.cs` (9) | 48 y 24 columnas con textos largos; acentos combinantes de Loyverse juntos sin mover el importe; ticket a domicilio igual al diseño 5.4; recoger con reimpresión y sin envío; caracteres de control; impresión en la caja del restaurante del operador; pedido cancelado, ajeno o sin impresora; despacho con impresora caída sin perder el estado; hoja de prueba del administrador. |
+| `tests/unit/LoyOrder.Infrastructure.Impresion.Tests` (10) | Bytes ESC/POS (inicio, página de códigos, negrita, doble tamaño, banda invertida, alineación y corte); acentos y ñ en PC858 y WPC1252; acento combinante (U+0301) impreso como "á" y no como "?"; texto con `ESC p` bloqueado (no abre el cajón); hoja de prueba con las 3 páginas; configuración inválida; envío real por TCP a un servidor local; impresora apagada; impresora que no responde dentro del tiempo límite. |
 | `tests/integration/LoyOrder.Api.Tests` (27) | Vista previa, impresión, reimpresión con marca, 400, 404, 409 (cancelado y sin impresora), 503, despacho con impresora caída (estado guardado) y con impresora, roles de la matriz 4.2 y 401. |
 | `tests/integration/LoyOrder.Persistence.Tests/TicketPruebas.cs` (1 grupo) | Datos reales del pedido; operador de otro restaurante, administrador e inactivo sin acceso; impresora de caja activa; restaurante del administrador; vista previa. |
 | `frontend/tests/ticket.test.js` (2) | Aviso del ticket al despachar y reimpresión sin sesión. |
@@ -96,9 +96,10 @@ Las pruebas atraparon estos errores antes de subir el código:
 | Application, ticket | La sangría de las indicaciones (`    > Extra queso`) se perdía al partir el texto. | Antes de `770c75a`. |
 | API, ticket | El despacho pedía el servicio de impresión aunque no imprimiera; sin base de datos, los cambios de estado de otros módulos daban 503. | El servicio se pide solo al despachar. |
 | API, proxy (7.3.5) | Con las listas de redes vacías, ASP.NET Core aceptaba `X-Forwarded-For` de cualquiera y se podía saltar el límite de intentos. | Commit `42e3806`. |
+| Impresora real (7.3.5) | "Hamburguesa clásica" salía como "cla?sica": Loyverse guarda la "á" como "a" + acento combinante. Lo encontró la prueba con la POS891, no una prueba automática. | Commit `60affb4`, con 2 pruebas nuevas (ticket y ESC/POS). |
 
 ## Límites
 
 - **Sin cobertura de componentes React:** no se prueban los componentes `.jsx`, porque el proyecto usa `node --test` sin un navegador simulado. Lo visual de las pantallas del menú y del panel se revisó a mano en el navegador.
-- **Impresora física:** las pruebas de impresión usan un servidor TCP local en lugar de la impresora. La impresión real en la POS891 es parte de la prueba con el restaurante piloto (7.3.12).
+- **Impresora física:** las pruebas automáticas usan un servidor TCP local en lugar de la impresora. La impresión real en la POS891 (hoja de prueba, tickets y los 4 tipos de comanda) se comprobó a mano en el despliegue del 7 de diciembre (`docs/ACTIVIDAD_7_3_5.md`) y se repetirá en la prueba con el restaurante piloto (7.3.12).
 - **Porcentaje de cobertura:** el reporte de la 7.3.10 (Aldo, `docs/ACTIVIDAD_7_3_10.md`) se midió el 26 de noviembre, antes del ticket y las comandas.

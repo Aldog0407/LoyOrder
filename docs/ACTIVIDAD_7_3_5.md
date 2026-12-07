@@ -101,7 +101,7 @@ Evidencia del despliegue, además de la lista:
 - Los scripts de `deploy/` se revisaron con el analizador de PowerShell (sin errores de sintaxis) y conservan su BOM UTF-8, para que Windows PowerShell 5.1 muestre bien los acentos.
 - El cifrado con DPAPI se comprobó: el secreto no aparece en el archivo y se recupera igual.
 - La lista de migraciones de `preparar_bd.ps1` es la misma, y en el mismo orden, que corren las pruebas de PostgreSQL (23 de 23 aprobadas).
-- **El despliegue real en los 3 equipos y su evidencia los hace el equipo:** los scripts no se pueden probar de punta a punta sin las 3 máquinas en la VPN.
+- **Prueba de punta a punta:** los scripts se probaron en el despliegue real del 7 de diciembre de 2026 con los 3 equipos en la VPN (ver "Resultado del despliegue").
 
 ## Límites
 
