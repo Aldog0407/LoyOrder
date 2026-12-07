@@ -88,6 +88,23 @@ Para las capturas de evidencia, tapen datos personales.
 | `LoyOrder.Persistence.Tests` | +1 grupo | Con PostgreSQL real: estación por categoría, por variante (manda sobre la categoría) y general en la caja; estación inactiva; operador de otro restaurante; comandas Fallidas con intentos, reintento que las deja Enviadas con su contenido completo; lectura de la modificación de la 7.2.12; permisos de `loyorder_api`. |
 | Frontend (`npm test`) | 89 | 2: aviso de comandas y adelantar sin sesión. |
 
+## Resultado con la impresora real (7 de diciembre de 2026, despliegue en 3 equipos)
+
+**Configuración:**
+- Una sola impresora Easytime POS891 conectada por cable directo a la laptop de la API.
+- Se dio de alta como impresora de cocina (estación "Cocina" con Alitas, Hamburguesas, Papas y complementos y Postres) y como impresora de caja (estación general).
+- Bebidas quedó sin estación a propósito.
+
+| Prueba | Resultado |
+| --- | --- |
+| Aceptar el pedido LY-00009010 (alitas, hamburguesa y refresco) | Salieron 2 comandas sin precios: **COCINA** con "1 x Hamburguesa clásica" y "1 x Alitas 10", "Artículos de esta estación: 2"; **GENERAL** con "1 x Refresco 600 ml Cola", "Artículos de esta estación: 1". Las dos con FOLIO, horas del pedido y de impresión, "A DOMICILIO" y "Estaciones del pedido: General, Cocina". |
+| Aceptar con la impresora apagada | El pedido quedó en preparación y el panel avisó que las comandas no se imprimieron. Con la impresora encendida, "Reintentar comandas" las imprimió. |
+| Agregar y anular artículos en preparación | Salieron la comanda **+ ADICIONAL +** y la de **- ANULACIÓN -** en la estación del artículo, con "Modificación N a las HH:mm (nombre del operador)". |
+| "Adelantar pedido" | Salieron las comandas **\*\*\* PRIORITARIO \*\*\*** con "PREPARAR PRIMERO" en todas las estaciones del pedido. |
+| Acentos | "Hamburguesa clásica" salía como "cla?sica" (acento combinante de Loyverse); se corrigió normalizando a NFC antes de imprimir (commit `60affb4`). |
+
+Evidencia: fotos de las comandas en el documento del equipo.
+
 ## Límites de esta entrega
 
 - **"Adelantar" no queda marcado en el pedido.** Se registra como comandas de tipo Prioritario; el panel no muestra una etiqueta de prioritario en la lista.

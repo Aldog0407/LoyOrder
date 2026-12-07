@@ -60,22 +60,29 @@ Errores (ProblemDetails, documentados en Swagger):
 
 La fecha del ticket usa la zona horaria de los pedidos (`Pedidos:ZonaHoraria`, `America/Mexico_City`).
 
-**Impresora de caja.** La pantalla de estaciones (7.2.21 de Gabriel) administra solo impresoras de cocina. La de caja se da de alta con SQL, como administrador de la base:
-
-```sql
-INSERT INTO impresora (id_restaurante, nombre, direccion_ip, tipo, activa) VALUES (1, 'Caja', '192.168.123.100', 'Caja', true);
-```
+**Impresora de caja.**
+- Se da de alta en la configuración del restaurante del administrador, en "Impresora de caja" (pantalla de Madeline, agregada después de esta actividad). Ahí mismo está "Comprobar impresión", que imprime la hoja de prueba.
+- La pantalla de estaciones (7.2.21 de Gabriel) administra solo las impresoras de cocina.
+- También se puede dar de alta con SQL: `INSERT INTO impresora (id_restaurante, nombre, direccion_ip, tipo, activa) VALUES (1, 'Caja', '192.168.1.198', 'Caja', true);`.
 
 No hay migración: la API solo lee `pedido`, `detalle_pedido`, `cliente`, `direccion`, `metodo_pago`, `empleado`, `restaurante` e `impresora`.
 
 ## Prueba con la impresora térmica (Easytime POS891, Ethernet)
 
-1. Conectar la impresora con el cable de red al mismo router que la computadora donde corre la API.
-2. Imprimir su hoja de autoprueba para ver su IP: apagarla, mantener presionado el botón de avance de papel y encenderla.
-3. Dar de alta la impresora de caja con su IP (SQL de arriba).
-4. Arrancar la API y entrar a Swagger (`http://localhost:5080/swagger`) con una cuenta de ADMINISTRADOR. Llamar `POST /api/v1/impresion/caja/prueba`.
-5. En la hoja impresa, ver qué bloque (PC850, PC858 o WPC1252) muestra bien "áéíóú ñ ¿Sí? ¡Listo!". Si no es PC858, arrancar la API con `$env:Impresion__PaginaCodigos = "PC850"` (o la que salió bien).
-6. Con una cuenta de OPERADOR, despachar un pedido desde el panel: debe salir el ticket. Luego probar "Reimprimir ticket".
+1. Conectar la impresora a la computadora de la API, por un router o directo con cable. Si es directo, poner al adaptador de red de la computadora una IP fija del mismo rango, sin puerta de enlace.
+2. Imprimir su hoja de autoprueba para ver su IP: apagarla, mantener presionado el botón de avance de papel y encenderla. Comprobar con `Test-NetConnection IP -Port 9100`.
+3. Como administrador, dar de alta la impresora de caja con su IP y usar "Comprobar impresión".
+4. En la hoja impresa, ver qué bloque (PC850, PC858 o WPC1252) muestra bien "áéíóú ñ ¿Sí? ¡Listo!". Si no es PC858, reiniciar la API con `iniciar_api.ps1 … -Reconfigurar` y escribir la que salió bien.
+5. Con una cuenta de OPERADOR, despachar un pedido desde el panel: debe salir el ticket. Luego probar "Reimprimir ticket".
+
+### Resultado con la impresora real (7 de diciembre de 2026, despliegue en 3 equipos)
+
+- **Conexión:** POS891 por cable directo a la laptop de la API (adaptador USB-Ethernet con IP fija). El puerto 9100 respondió.
+- **Hoja de prueba:** salió correcta (doble tamaño, negrita, banda invertida y alineación). Los acentos y la ñ se vieron bien en las 3 páginas de códigos y se dejó PC858.
+- **Pedido a domicilio LY-00009010:** al "Marcar Enviado" salió el ticket con la dirección y el teléfono del restaurante, los artículos, subtotal, costo de envío de $25, TOTAL de $320, EFECTIVO, "ENTREGA A DOMICILIO" con cliente, dirección y referencias, y el pie. "Reimprimir ticket" agregó la banda de reimpresión.
+- **Pedido para recoger:** salió el ticket con "RECOGER EN EL LOCAL" y el nombre del cliente a doble tamaño.
+- **Defecto encontrado y corregido:** "Hamburguesa clásica" salía como "cla?sica" porque Loyverse guarda la "á" como "a" + acento combinante. Se corrigió normalizando a NFC antes de imprimir (commit `60affb4`) y el ticket reimpreso salió bien.
+- **Evidencia:** fotos de la hoja de prueba y de los tickets en el documento del equipo.
 
 **La API debe estar en la misma red física que la impresora.** En el despliegue de 3 equipos por Tailscale, la impresora solo se alcanza desde la API que esté en el mismo lugar que ella.
 
@@ -100,7 +107,7 @@ cd frontend; npm test
 
 ## Límites de esta entrega
 
-- La impresora de caja se da de alta con SQL; no hay pantalla para ella.
+- La impresora de caja se da de alta en la configuración del restaurante (pantalla de Madeline); al hacer esta actividad solo se podía con SQL.
 - No se guarda un historial de impresiones del ticket (la tabla `comanda` es para cocina). El original sale al despachar y el operador reimprime a mano.
 - Si el operador repite "Marcar Enviado" sobre un pedido que ya estaba despachado, el ticket se vuelve a imprimir.
 - La dirección y el teléfono del restaurante vienen de la configuración hasta que el CU-08 los guarde en la base.

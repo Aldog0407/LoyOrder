@@ -163,11 +163,13 @@ Las cuentas de la semilla (`@loyorder.invalid`) **no pueden iniciar sesión**; s
 ## Paso 6. Impresoras térmicas (equipo de la API)
 
 1. Conecta cada impresora con cable de red al **mismo router que el equipo de la API**. Para ver su IP, imprime su hoja de autoprueba: apágala, mantén presionado el botón de avance de papel y enciéndela.
-2. Como **administrador**:
-   - Da de alta la **impresora de caja** en la configuración del restaurante.
-   - Da de alta las **impresoras de cocina y las estaciones** en "Estaciones", y asigna a cada estación sus categorías o variantes.
-   - Con una sola impresora, puede ser la misma IP para la caja y para una estación.
-3. En Swagger (`http://IP_API:5080/swagger`), con la sesión de administrador, llama `POST /api/v1/impresion/caja/prueba`.
+2. Como **administrador**, en `/admin/configuracion`:
+   - **Primero**, en "Estaciones de preparación": la impresora de cocina, la estación y sus categorías o variantes. Esa pantalla no acepta una IP que ya esté registrada, por eso va antes que la caja.
+   - **Después**, en "Preferencias del restaurante": la **impresora de caja**.
+   - Con una sola impresora se usa la misma IP para las dos.
+   - Las categorías sin estación salen en la comanda de la estación general, en la impresora de caja.
+   - Revisa ahí mismo que aparezcan los métodos de pago (Efectivo y Tarjeta), que trae la sincronización.
+3. Con la sesión de administrador, en esa misma pantalla, usa **"Comprobar impresión"** de la impresora de caja (llama `POST /api/v1/impresion/caja/prueba`). Swagger solo funciona en Development; la API desplegada corre en Production.
 4. En la hoja impresa, revisa cuál de los bloques (PC850, PC858 o WPC1252) muestra bien "áéíóú ñ ¿Sí? ¡Listo!".
 5. Si no es PC858, vuelve a arrancar la API con `-Reconfigurar` y escribe la página de códigos correcta.
 6. Ver `docs/ACTIVIDAD_7_2_11.md` (ticket) y `docs/ACTIVIDAD_7_2_20.md` (comandas).
@@ -186,7 +188,8 @@ Las cuentas de la semilla (`@loyorder.invalid`) **no pueden iniciar sesión**; s
 
 ## Orden de arranque y apagado
 
-- **Arranque:** BD (PostgreSQL arranca solo con Windows) → API (`iniciar_api.ps1 -SinCompilar`) → Nginx (`C:\nginx\nginx.exe`).
+- **Arranque:** BD (PostgreSQL arranca solo con Windows) → API (`iniciar_api.ps1 -IpBd … -IpFront … -SinCompilar`; la configuración guardada se reutiliza) → Nginx (`C:\nginx\nginx.exe`) → `verificar.ps1`. Después de arrancar la API todos vuelven a iniciar sesión.
+- **Impresora por cable directo, sin router:** la laptop de la API lleva IP fija en el adaptador de red de la impresora (mismo rango que la impresora, sin puerta de enlace). Así funciona igual en cualquier Wi-Fi. Se comprueba con `Test-NetConnection IP_IMPRESORA -Port 9100`.
 - **Apagado:** Ctrl+C en la API y `nginx.exe -s stop`. PostgreSQL puede quedarse encendido.
 - **Si cambia el código:** el de la API vuelve a correr `iniciar_api.ps1` sin `-SinCompilar`; el del frontend vuelve a correr `preparar_frontend.ps1`.
 
@@ -201,6 +204,11 @@ Las cuentas de la semilla (`@loyorder.invalid`) **no pueden iniciar sesión**; s
 | La página abre pero el login dice "No hay conexión con el servidor" | La API está apagada o Nginx apunta a otra IP | Revisar que `conf\nginx.conf` tenga la IP de la API y volver a correr `preparar_frontend.ps1 -IpApi ...` |
 | Error 502 en `/api/...` | Nginx no llega a la API | Firewall del equipo de la API (correr `-AbrirFirewall` como administrador) |
 | El mapa no carga | Falta el token público de Mapbox o tiene restricción de URL | Paso 3.2 |
+| `iniciar_api.ps1` falla al compilar con "being used by another process" | La API anterior sigue corriendo en otra ventana | Ctrl+C en esa ventana (o `Stop-Process -Id <número que da el error>`) y volver a correr el script. Lo guardado con `-Reconfigurar` ya quedó, así que se arranca sin esa opción |
+| "Venta en Loyverse: Fallido. Faltan vínculos… o variante de envío" | Pedido con costo de envío sin `Ventas:IdVarianteEnvio` | Reiniciar la API con `-Reconfigurar` y escribir el id de la variante del artículo de envío de la cuenta de prueba ("Envío de LoyOrder"). Después, "Reintentar registro de venta" en el pedido |
+| El checkout no ofrece métodos de pago | La API arrancó sin el token de prueba de Loyverse | Arrancar la API con `-Reconfigurar` y el token: la sincronización trae Efectivo y Tarjeta |
+| No sale nada en la impresora y el panel avisa "no hay una impresora de caja activa configurada" | Falta dar de alta la impresora | Paso 6 |
+| "Sincronización … 401" en la ventana de la API | Token mal pegado (por ejemplo con `< >`) o de otra cuenta | `-Reconfigurar` y pegar solo el token de la cuenta de prueba |
 
 ## Limitaciones conocidas
 
